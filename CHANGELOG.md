@@ -2,6 +2,14 @@
 
 Notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.3 — 2026-12-07
+
+### Fixed
+
+- Preserve the active theme and sidebar when a conversation's main surface is temporarily removed, hidden, replaced, or restored from the SPA cache. Detect route-only navigation and repair missing theme markers independently of page mutation events.
+- Suppress the duplicate native unread marker when the extension already displays a green badge, including unlabeled purple dots and explicit native unread decorations.
+- Add regression coverage for overlapping conversation surfaces, delayed remounts, route-only authentication navigation, and recycled unread indicators.
+
 ## 0.7.2 — 2026-12-07
 
 ### Fixed

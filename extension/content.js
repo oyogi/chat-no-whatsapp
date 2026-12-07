@@ -8,7 +8,7 @@
   if (!api || globalThis.__chatveilController) return;
   globalThis.__chatveilController = true;
 
-  const root = document.documentElement;
+  let root = document.documentElement;
   const darkQuery = matchMedia("(prefers-color-scheme: dark)");
   const narrowQuery = matchMedia("(max-width: 768px)");
   const EDITOR = '[data-composer-markdown][contenteditable="true"], #prompt-textarea, textarea[data-id="root"]';
@@ -20,7 +20,27 @@
   const TAB_TITLE = "WhatsApp";
   const TAB_ICON = "assets/whatsapp-tab.webp";
   const DIALOG = '[role="dialog"], [role="alertdialog"]';
-  const pageEditor = scope => [...scope.querySelectorAll(EDITOR)].find(node => !node.closest(DIALOG));
+  const MAIN_SURFACE = "[data-app-shell-main-surface], main, [role=main]";
+  const visibleSurface = node => node.isConnected && !node.closest(`${DIALOG}, [hidden], [aria-hidden="true"]`) &&
+    node.getClientRects().length > 0 && getComputedStyle(node).visibility !== "hidden";
+  const pageEditor = scope => {
+    const editors = [...scope.querySelectorAll(EDITOR)].filter(node => !node.closest(DIALOG));
+    return editors.find(visibleSurface) || editors.find(node => !node.closest('[hidden], [aria-hidden="true"]'));
+  };
+  const findSidebar = () => {
+    const candidates = [document.querySelector("#app-shell-sidebar"), document.querySelector("#history"), document.querySelector('[data-testid="sidebar"]')].filter(Boolean);
+    return candidates.find(visibleSurface) || candidates[0] || null;
+  };
+  const chatRoute = () => location.pathname === "/" || /^\/(?:c|g|project|p|local|work|chat)(?:\/|$)/.test(location.pathname);
+  const blockedRoute = () => /^\/(?:auth|api|backend-api|login|logout)(?:\/|$)/.test(location.pathname);
+  const hasConversation = node => Boolean(node && (pageEditor(node) || [...node.querySelectorAll(MESSAGE)].some(message => !message.closest(DIALOG))));
+  function findMain() {
+    const candidates = [...document.querySelectorAll(MAIN_SURFACE)].filter(visibleSurface);
+    // A Work shell can contain another role=main. Decorate the outer shell,
+    // and prefer the last visible conversation when routes overlap in the DOM.
+    const outer = candidates.filter(node => !candidates.some(parent => parent !== node && parent.contains(node)));
+    return outer.filter(hasConversation).at(-1) || outer.filter(node => node.hasAttribute("data-app-shell-main-surface")).at(-1) || outer.at(-1) || null;
+  }
   const tracked = new Map();
   const owned = new Set();
   // Read original metadata locally; never persist message IDs, text or dates.
@@ -71,6 +91,9 @@
   let historyLoading = false;
   let historyFetchedAt = 0;
   let historyHasTimes = false;
+  let themeLatched = false;
+  let healthTimer = null;
+  let observedHead = null;
 
   const fallback = {
     sidebarHeading: "Conversations", searchChats: "Search this list",
@@ -1012,6 +1035,7 @@
   }
 
   function nativeGenerationActive() {
+    if (!main?.isConnected) return false;
     for (const node of main.querySelectorAll('[data-is-streaming="true"], [data-talvt-turn-state], [data-cv-composer] button, button[data-testid="stop-button"]')) {
       if (node.closest('[data-cv-owned], [role="dialog"], [role="menu"]') || !node.getClientRects().length || node.disabled) continue;
       if (node.getAttribute("data-is-streaming") === "true" || /^(?:streaming|running|in_progress|in-progress|generating)$/.test(node.getAttribute("data-talvt-turn-state") || "")) return true;
@@ -1021,10 +1045,34 @@
     return false;
   }
 
+  const NATIVE_UNREAD_MARKER = '[data-sidebar-unread-indicator], [data-unread-indicator], [data-unread-dot], [data-testid*="unread" i], [data-testid*="new-response" i], [data-sidebar-indicator="unread"], [data-sidebar-indicator="new_response"], [data-sidebar-status="unread"]';
+  const isUnreadVisual = node => node.matches(NATIVE_UNREAD_MARKER) && ![...UNREAD_ATTRIBUTES, "data-unread-indicator", "data-sidebar-unread-indicator", "data-unread-dot"].some(name => /^(?:false|0)$/.test(node.getAttribute(name) || ""));
+  function hideDuplicateUnread(row, current) {
+    // Work's unread dot can be an aria-hidden, unlabelled coloured circle.
+    // Only suppress non-interactive, text-free decorations on a row already
+    // displaying our own badge; leave title, links, buttons and other icons alone.
+    for (const node of row.querySelectorAll(`span, div, svg, ${NATIVE_UNREAD_MARKER}`)) {
+      if (node.closest('[data-cv-owned], button, [role="button"], [role="menu"], [role="dialog"], [role="listbox"]') || node.querySelector('a, button, input, [role="button"], [data-thread-title], [data-cv-chat-link]') || node.textContent.trim()) continue;
+      if (isUnreadVisual(node)) { mark(node, "data-cv-row-unread-native"); current.unreads.add(node); continue; }
+      if (node.children.length && !(node.localName === "svg" && node.children.length === 1 && node.firstElementChild.localName === "circle")) continue;
+      const style = getComputedStyle(node);
+      const w = parseFloat(style.width), h = parseFloat(style.height);
+      if (!(w >= 3 && w <= 18 && h >= 3 && h <= 18 && Math.abs(w - h) <= 2)) continue;
+      const circle = node.localName === "svg" ? node.firstElementChild : node;
+      const paint = node.localName === "svg" && circle ? getComputedStyle(circle).fill : style.backgroundColor;
+      const rgb = /^rgba?\((\d+)[, ]+([\d.]+)[, ]+([\d.]+)/i.exec(paint);
+      const oklch = /^oklch\([\d.%]+\s+([\d.]+)\s+([\d.]+)/i.exec(paint);
+      const purple = (rgb && Number(rgb[3]) > Number(rgb[2]) + 15 && Number(rgb[1]) > Number(rgb[2]) + 10) ||
+        (oklch && Number(oklch[1]) > .04 && Number(oklch[2]) >= 255 && Number(oklch[2]) <= 335);
+      const rounded = node.localName === "svg" || parseFloat(style.borderTopLeftRadius) >= Math.min(w, h) / 2 - 1 || style.borderTopLeftRadius.endsWith("%") || node.classList.contains("rounded-full");
+      if (purple && rounded) { mark(node, "data-cv-row-unread-native"); current.unreads.add(node); }
+    }
+  }
+
   function rowIndicators(row, current) {
     const processing = /processing|processando|in progress|em andamento|generating|gerando|respondendo|responding|thinking|pensando|running|working/i;
     const unreadLabel = /\bunread\b|\bunseen\b|new (?:messages?|response)|não lid[ao]s?|novas? mensagens?|nova resposta/i;
-    const candidates = [...row.querySelectorAll('[role="status"], [role="progressbar"], [role="img"][aria-label], [data-sidebar-status], [data-unread-count], [data-sidebar-unread-count]')].filter(node => !node.hidden && node.getAttribute("aria-hidden") !== "true" && !node.closest('[data-cv-owned], [role="menu"], [role="listbox"], [role="dialog"], button'));
+    const candidates = [...row.querySelectorAll(`[role="status"], [role="progressbar"], [role="img"][aria-label], [data-sidebar-status], [data-unread-count], [data-sidebar-unread-count], ${NATIVE_UNREAD_MARKER}`)].filter(node => !node.hidden && (node.getAttribute("aria-hidden") !== "true" || isUnreadVisual(node) || unreadLabel.test(node.getAttribute("aria-label") || "")) && !node.closest('[data-cv-owned], [role="menu"], [role="listbox"], [role="dialog"], button'));
     const indicator = row.getAttribute("data-sidebar-indicator") || row.getAttribute("data-app-action-sidebar-thread-status") || "";
     let typing = /^(?:processing|running|working|streaming|in_progress|in-progress|generating)$/.test(indicator) || row.getAttribute("aria-busy") === "true";
     let scheduled = /^(?:scheduled|agendado)$/.test(indicator);
@@ -1044,8 +1092,8 @@
       const progress = processing.test(label) || node.getAttribute("role") === "progressbar";
       const clock = /scheduled|agendad|clock|rel[oó]gio/i.test(label);
       const originalCount = UNREAD_ATTRIBUTES.map(name => node.getAttribute(name)).find(value => /^\d{1,6}$/.test(value || "")) || (unreadLabel.test(label) ? label.match(/\b(\d{1,6})\b/)?.[1] : undefined);
-      if (unreadLabel.test(label) || originalCount !== undefined) nativeUnreadKnown = true;
-      const fresh = !(originalCount !== undefined && Number(originalCount) === 0) && (unreadLabel.test(label) || UNREAD_ATTRIBUTES.some(name => /^(?:true|[1-9]\d{0,5})$/.test(node.getAttribute(name) || "")));
+      if (unreadLabel.test(label) || originalCount !== undefined || isUnreadVisual(node)) nativeUnreadKnown = true;
+      const fresh = !(originalCount !== undefined && Number(originalCount) === 0) && (isUnreadVisual(node) || unreadLabel.test(label) || UNREAD_ATTRIBUTES.some(name => /^(?:true|[1-9]\d{0,5})$/.test(node.getAttribute(name) || "")));
       if (fresh) {
         unread = true;
         if (originalCount) count = Math.max(count || 0, Number(originalCount));
@@ -1070,7 +1118,7 @@
   }
 
   function conversationIsVisible() {
-    if (document.hidden) return false;
+    if (document.hidden || !main?.isConnected) return false;
     const last = [...main.querySelectorAll(MESSAGE)].filter(node => !node.closest(DIALOG)).at(-1);
     if (!last) return false;
     const bottom = last.getBoundingClientRect().bottom;
@@ -1398,7 +1446,7 @@
       let preview = subtitle?.textContent?.trim() || t(kind === "chat" ? "conversationLabel" : kind === "project" ? "projectLabel" : "taskLabel");
       let previewRole = subtitle?.getAttribute("data-message-author-role") || row.getAttribute("data-last-message-role");
       const selected = link.getAttribute("aria-current") === "page" || row.getAttribute("aria-current") === "page" || row.getAttribute("data-app-action-sidebar-thread-active") === "true" || row.getAttribute("data-app-action-sidebar-thread-selected") === "true" || (link.getAttribute("href")?.startsWith("/c/") && new URL(link.href, location.origin).pathname === location.pathname);
-      if (selected && kind === "chat") {
+      if (selected && kind === "chat" && main?.isConnected) {
         const message = [...main.querySelectorAll(MESSAGE)].at(-1);
         const body = message?.querySelector('[data-markdown-text-style="assistant-message"], [data-response-body]') || message;
         const latest = nativeText(body);
@@ -1417,6 +1465,7 @@
       rowPreview(link, preview, kind === "chat" && !status.typing && !status.unread && previewRole !== "assistant");
       if (selected) { headerKey = key; headerTyping = status.typing; headerProject = kind === "project"; if (settings.contactName === api.defaults.contactName && title) headerName = title; }
       decorateRow(row, key, timestamp(row, key, true), kind, status);
+      if (status.unread) hideDuplicateUnread(row, indicators);
       const visible = (category === "all" || kind === category) && (!needle || fold(title).includes(needle));
       if (visible) { restoreAttribute(row, "data-cv-filtered"); matches++; }
       else mark(row, "data-cv-filtered");
@@ -1587,9 +1636,14 @@
 
   function updateTab() {
     if (root.getAttribute("data-cv-active") !== "true") { restoreTab(); return; }
+    if (!document.head) return;
     if (!tabState) {
       tabState = {title: document.title, appliedTitle: null, icons: new Map(), extraIcon: null};
-      headObserver.observe(document.head, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["href", "rel", "type", "sizes"]});
+    }
+    if (observedHead !== document.head) {
+      headObserver.disconnect();
+      observedHead = document.head;
+      headObserver.observe(observedHead, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["href", "rel", "type", "sizes"]});
     }
     if (document.title !== tabState.appliedTitle) tabState.title = document.title;
     if (document.title !== TAB_TITLE) document.title = TAB_TITLE;
@@ -1624,6 +1678,7 @@
   function restoreTab() {
     if (!tabState) return;
     headObserver.disconnect();
+    observedHead = null;
     if (document.title === tabState.appliedTitle) document.title = tabState.title;
     const iconURL = browser.runtime.getURL(TAB_ICON);
     const applied = {href: iconURL, type: "image/webp", sizes: "any"};
@@ -1640,6 +1695,7 @@
   }
 
   function deactivate(preserveActivity = false) {
+    themeLatched = false;
     clearTimeout(timer);
     timer = null;
     clearTimeout(clockRetryTimer);
@@ -1670,47 +1726,57 @@
     category = "all";
   }
 
+  // Keep the root and sidebar mounted across conversation-only remounts.
+  // Restore only the old transcript's tracked attributes and owned nodes.
+  function switchMain(next) {
+    if (main === next) return;
+    closeMenu(); closeEmoji(); closeConversationSearch(); clearNativeAction();
+    if (main) {
+      for (const [node, attributes] of tracked) if (node === main || main.contains(node)) {
+        for (const name of [...attributes.keys()]) restoreAttribute(node, name);
+      }
+      for (const node of owned) if (main.contains(node)) { node.remove(); owned.delete(node); }
+    }
+    header?.remove(); owned.delete(header); header = null;
+    conversationSearch?.panel.remove(); owned.delete(conversationSearch?.panel); conversationSearch = null;
+    messageActionGroups.clear();
+    main = next;
+  }
+
   function refresh() {
     timer = null;
-    if (suspended || !settings.enabled) { deactivate(); return; }
-    const conversationRoute = location.pathname === "/" || /^\/(?:c|g|project|p|local)\//.test(location.pathname);
-    if (/^\/(?:auth|api|backend-api|login|logout)(?:\/|$)/.test(location.pathname)) { deactivate(); return; }
-    if (currentRoute !== location.pathname) {
+    if (suspended || !settings.enabled || blockedRoute()) { deactivate(); return; }
+    if (root !== document.documentElement) {
+      for (const name of [...(tracked.get(root)?.keys() || [])]) restoreAttribute(root, name);
+      root = document.documentElement;
+    }
+    const routeChanged = currentRoute !== location.pathname;
+    if (routeChanged) {
       currentRoute = location.pathname; summaryVisible = false;
       clearTimeout(clockRetryTimer); clockRetryTimer = null;
       closeMenu(); closeEmoji(); closeConversationSearch(); clearNativeAction();
       for (const panel of document.querySelectorAll("[data-cv-surface-visible]")) restoreAttribute(panel, "data-cv-surface-visible");
     }
-    const editor = pageEditor(document);
-    const nextMain = editor?.closest("main") || document.querySelector("main[data-app-shell-main-surface]") || editor?.closest('[role="main"]') || [...document.querySelectorAll("main")].find(node => !node.closest(DIALOG));
-    // Unknown/login/app-only surfaces remain native. A recognized editor or
-    // conversation message is required before any page-wide styling activates.
-    const recognized = nextMain && (pageEditor(nextMain) || [...nextMain.querySelectorAll(MESSAGE)].some(node => !node.closest(DIALOG)));
-    // Navigating through the ChatGPT SPA temporarily removes the editor and
-    // often the whole <main>. Do not disable a previously active theme during
-    // this transient gap: otherwise the next chat may remain visually native.
-    // Unsupported routes and authentication must still restore the native UI.
-    const retainingShell = conversationRoute && root.getAttribute("data-cv-active") === "true" &&
-      (Boolean(nextMain) || Boolean(main) || Boolean(sidebar) || Boolean(document.querySelector("#app-shell-sidebar")));
-    if (!recognized && !retainingShell) { deactivate(); return; }
-    if (!nextMain) { updateTab(); return; }
-    if (!recognized && retainingShell) {
-      if (main && main !== nextMain) restoreAttribute(main, "data-cv-main");
-      main = nextMain;
-      mark(main, "data-cv-main");
-      appearance();
-      updateTab();
-      return;
-    }
-    if (main && main !== nextMain) deactivate(true);
-    main = nextMain;
-    mark(main, "data-cv-main");
+    const nextMain = findMain();
+    const recognized = hasConversation(nextMain);
+    const nextSidebar = findSidebar();
+    const knownShell = chatRoute() && nextMain?.hasAttribute("data-app-shell-main-surface") && Boolean(nextSidebar);
+    if (!recognized && !knownShell && !(chatRoute() && themeLatched)) { deactivate(); return; }
+    themeLatched = true;
+    // Do not infer activation from a DOM attribute React can remove. Keep
+    // the root active through empty/hidden transitions and repair it first.
     mark(root, "data-cv-active", "true");
-    const nextSidebar = document.querySelector("#app-shell-sidebar") || document.querySelector("#history") || document.querySelector('[data-testid="sidebar"]');
+    appearance();
+    switchMain(nextMain);
+    if (main) mark(main, "data-cv-main");
     if (sidebar !== nextSidebar) {
       setSidebar(false, false);
-      sidebarTools?.remove();
-      classicRail?.remove();
+      if (sidebar) for (const [node, attributes] of tracked) if (node === sidebar || node === sidebarPanel || sidebar.contains(node)) {
+        for (const name of [...attributes.keys()]) restoreAttribute(node, name);
+      }
+      if (sidebar) for (const node of owned) if (sidebar.contains(node)) { node.remove(); owned.delete(node); }
+      sidebarTools?.remove(); owned.delete(sidebarTools);
+      classicRail?.remove(); owned.delete(classicRail);
       classicRail = null;
       sidebarTools = null;
       sidebar = nextSidebar;
@@ -1722,7 +1788,9 @@
       decorateNavigation();
       if (!sidebarTools?.isConnected) createSidebarTools();
     }
-    if (!header?.isConnected) {
+    if (!main) { updateTab(); return; }
+    if (!header?.isConnected || !main.contains(header)) {
+      header?.remove(); owned.delete(header);
       closeMenu();
       conversationSearch?.panel.remove();
       conversationSearch = null;
@@ -1755,6 +1823,30 @@
   function schedule() {
     if (!timer && !suspended && settings.enabled) timer = setTimeout(refresh, 100);
   }
+
+  // Native SPA navigation can update history without a DOM mutation or leave
+  // an older transcript hidden in the tree. Check only structural health, not
+  // every message, and perform a full refresh only when something changed.
+  function checkHealth() {
+    if (suspended || !settings.enabled || document.hidden) return;
+    if (currentRoute !== location.pathname || root !== document.documentElement) { schedule(); return; }
+    if (blockedRoute()) { if (themeLatched) schedule(); return; }
+    const candidate = findMain();
+    const nextSidebar = findSidebar();
+    if (!themeLatched) {
+      if (hasConversation(candidate) || (chatRoute() && candidate?.hasAttribute("data-app-shell-main-surface") && nextSidebar)) schedule();
+      return;
+    }
+    if (candidate !== main || nextSidebar !== sidebar) { schedule(); return; }
+    const editor = candidate && pageEditor(candidate);
+    const first = candidate?.querySelector(MESSAGE);
+    if (root.getAttribute("data-cv-active") !== "true" ||
+      (candidate && (!candidate.hasAttribute("data-cv-main") || !header?.isConnected || !candidate.contains(header))) ||
+      (sidebar && (!sidebar.hasAttribute("data-cv-sidebar") || !sidebarTools?.isConnected || !sidebar.contains(sidebarTools))) ||
+      (editor && !editor.hasAttribute("data-cv-editor")) || (first && !first.hasAttribute("data-cv-message"))) schedule();
+  }
+
+  function stopHealthCheck() { clearInterval(healthTimer); healthTimer = null; }
 
   function historyConversationId() {
     return /^\/c\/([0-9a-f]{8}-[0-9a-f-]{27,})(?:\/|$)/iu.exec(location.pathname)?.[1] || null;
@@ -1848,16 +1940,23 @@
   const observer = new MutationObserver((records) => {
     // Native hydration can remove only our additions, without introducing any
     // new native element. Those removals still require a shell repair.
-    if (main?.isConnected && [header, sidebarTools, backdrop, classicRail].some(node => node && !node.isConnected)) schedule();
+    if (currentRoute !== location.pathname || root !== document.documentElement || (main && !main.isConnected) ||
+        (themeLatched && [header, sidebarTools, backdrop, classicRail].some(node => node && !node.isConnected))) schedule();
     for (const record of records) {
       const target = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement;
       if (target === root && record.type === "attributes") {
-        if (main && (root.getAttribute("data-cv-active") !== "true" ||
+        if (themeLatched && (root.getAttribute("data-cv-active") !== "true" ||
             root.getAttribute("data-cv-controls") !== String(settings.nativeControls) ||
             root.getAttribute("data-cv-theme") !== (settings.colorScheme === "system" ? (darkQuery.matches ? "dark" : "light") : settings.colorScheme))) schedule();
         continue;
       }
       if (target?.closest("[data-cv-owned]")) continue;
+      if (record.type === "attributes" && ["class", "style"].includes(record.attributeName)) {
+        // Ignore ordinary animation/streaming style changes. Visibility and
+        // unread-dot changes are reconciled without rescanning on each token.
+        if (target?.matches(MAIN_SURFACE) || (main && target?.contains(main)) || target?.closest('[data-cv-chat-row][data-cv-unread="true"]')) schedule();
+        continue;
+      }
       if (metadataChanged(record)) { schedule(); break; }
       if (target?.closest("head")) continue;
       if (activeMenu && ["characterData", "childList"].includes(record.type)) {
@@ -1896,11 +1995,13 @@
     settings = api.normalize(next);
     if (settings.enabled && !suspended) {
       if (!observing) {
-        observer.observe(root, {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["id", "href", "role", "contenteditable", "data-id", "data-composer-markdown", "data-message-author-role", "data-user-message-bubble", "data-chatgpt-assistant-response", "data-chatgpt-agent-turn-start", "data-testid", "aria-label", "aria-labelledby", "aria-disabled", "aria-hidden", "hidden", "title", "disabled", "datetime", "data-dictation-button", "data-composer-placement", "data-app-shell-main-surface", "data-app-shell-sidebar-open", "aria-busy", "aria-current", "data-selected", "data-sidebar-indicator", "data-sidebar-status", "data-app-action-sidebar-thread-status", "data-app-action-sidebar-thread-active", "data-app-action-sidebar-thread-selected", "data-is-streaming", "data-talvt-turn-state", "data-cv-active", "data-cv-theme", "data-cv-controls", "data-cv-main", "data-cv-sidebar", ...TIME_ATTRIBUTES, ...ROW_TIME_ATTRIBUTES, ...MESSAGE_IDS, ...ROW_ID_ATTRIBUTES, ...UNREAD_ATTRIBUTES]});
+        observer.observe(document, {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["id", "href", "role", "class", "style", "data-unread-indicator", "data-sidebar-unread-indicator", "data-unread-dot", "contenteditable", "data-id", "data-composer-markdown", "data-message-author-role", "data-user-message-bubble", "data-chatgpt-assistant-response", "data-chatgpt-agent-turn-start", "data-testid", "aria-label", "aria-labelledby", "aria-disabled", "aria-hidden", "hidden", "title", "disabled", "datetime", "data-dictation-button", "data-composer-placement", "data-app-shell-main-surface", "data-app-shell-sidebar-open", "aria-busy", "aria-current", "data-selected", "data-sidebar-indicator", "data-sidebar-status", "data-app-action-sidebar-thread-status", "data-app-action-sidebar-thread-active", "data-app-action-sidebar-thread-selected", "data-is-streaming", "data-talvt-turn-state", "data-cv-active", "data-cv-theme", "data-cv-controls", "data-cv-main", "data-cv-sidebar", ...TIME_ATTRIBUTES, ...ROW_TIME_ATTRIBUTES, ...MESSAGE_IDS, ...ROW_ID_ATTRIBUTES, ...UNREAD_ATTRIBUTES]});
         observing = true;
       }
+      if (!healthTimer) healthTimer = setInterval(checkHealth, 650);
       refresh();
     } else {
+      stopHealthCheck();
       observer.disconnect();
       observing = false;
       deactivate();
@@ -1917,6 +2018,8 @@
   narrowQuery.addEventListener("change", () => { if (main) setSidebar(false, false); });
   window.addEventListener("popstate", schedule);
   window.addEventListener("hashchange", schedule);
+  window.navigation?.addEventListener("currententrychange", schedule);
+  window.navigation?.addEventListener("navigatesuccess", schedule);
   document.addEventListener("click", event => {
     // The SPA changes routes using pushState, which does not emit popstate.
     // Schedule a reconciliation for native in-app conversation links.
@@ -1925,7 +2028,7 @@
   }, true);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) schedule(); });
   window.addEventListener("pageshow", () => { if (suspended) { suspended = false; applySettings(settings); } });
-  window.addEventListener("pagehide", () => { suspended = true; observer.disconnect(); observing = false; deactivate(); });
+  window.addEventListener("pagehide", () => { suspended = true; stopHealthCheck(); observer.disconnect(); observing = false; deactivate(); });
   document.addEventListener("pointerdown", event => {
     const state = nativeAction;
     if (!state || event.target.closest('[role="menu"], [role="listbox"], [role="dialog"], [data-radix-popper-content-wrapper], [data-dropdown-overlay], [data-popover-content]')) return;

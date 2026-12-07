@@ -2467,3 +2467,65 @@ test('SPA navigation preserves the theme while main disappears and displays exac
   await page.evaluate(() => { history.pushState({}, '', '/auth/login'); document.body.append(document.createElement('div')); });
   await expect(page.locator('html')).not.toHaveAttribute('data-cv-active', 'true');
 });
+
+
+test('v0.7.3: route-only navigation, overlapping surfaces and a delayed remount preserve the active theme', async ({ page }) => {
+  await loadFixture(page, 'classic-chat');
+  await page.evaluate(() => {
+    history.pushState({}, '', '/c/algorithms');
+    const old = document.querySelector('#native-main');
+    old.style.display = 'none';
+    document.querySelector('#app').insertAdjacentHTML('beforeend', `
+      <div id="next-surface" role="main" data-app-shell-main-surface="browser" style="flex:1">
+        <div data-message-author-role="assistant"><p>Second conversation</p></div>
+        <form><div contenteditable="true" data-composer-markdown>Preserved draft</div><button type="submit">Send</button></form>
+      </div>`);
+    document.documentElement.removeAttribute('data-cv-active');
+  });
+  await expect(page.locator('#next-surface')).toHaveAttribute('data-cv-main', /.*/);
+  await expect(page.locator('#next-surface .cv-chat-header')).toHaveCount(1);
+  await expect(page.locator('#next-surface [data-cv-message]')).toHaveCount(1);
+  await expect(page.locator('#native-main')).not.toHaveAttribute('data-cv-main', /.*/);
+  await expect(page.locator('#native-main .cv-chat-header')).toHaveCount(0);
+  await expect(page.locator('#next-surface [contenteditable]')).toHaveText('Preserved draft');
+  await page.evaluate(() => {
+    history.pushState({}, '', '/c/recipes');
+    document.querySelector('#next-surface').remove();
+    document.documentElement.removeAttribute('data-cv-active');
+  });
+  await expect(page.locator('html')).toHaveAttribute('data-cv-active', 'true');
+  await page.waitForTimeout(800);
+  await expect(page.locator('html')).toHaveAttribute('data-cv-active', 'true');
+  await page.evaluate(() => {
+    document.querySelector('#native-main').style.display = '';
+    history.pushState({}, '', '/c/weekend');
+  });
+  await expect(page.locator('#native-main > .cv-chat-header')).toHaveCount(1);
+  await expect(page.locator('.cv-chat-header')).toHaveCount(1);
+  await expect(page.locator('#prompt-textarea')).toHaveAttribute('data-cv-editor', /.*/);
+  await page.evaluate(() => history.pushState({}, '', '/auth/login'));
+  await expect(page.locator('html')).not.toHaveAttribute('data-cv-active', 'true');
+  await expect(page.locator('.cv-chat-header')).toHaveCount(0);
+});
+
+test('v0.7.3: a single unread badge replaces native unlabelled purple dots without hiding unrelated icons', async ({ page }) => {
+  await loadFixture(page, 'classic-chat');
+  await page.evaluate(() => {
+    const row = document.querySelector('a[href="/c/algorithms"]').closest('li');
+    row.setAttribute('data-sidebar-indicator', 'unread');
+    row.insertAdjacentHTML('beforeend', `
+      <span id="native-purple" aria-hidden="true" style="display:inline-block;width:8px;height:8px;border-radius:50%;background-color:rgb(151,71,255)"></span>
+      <span id="semantic-purple" aria-hidden="true" data-sidebar-unread-indicator="true" style="display:inline-block;width:8px;height:8px;border-radius:50%;background-color:purple"></span>
+      <span id="unrelated-orange" aria-hidden="true" style="display:inline-block;width:8px;height:8px;border-radius:50%;background-color:orange"></span>`);
+  });
+  const row = page.locator('li').filter({has:page.locator('a[href="/c/algorithms"]')});
+  await expect(row.locator(':scope > .cv-unread-badge')).toHaveCount(1);
+  await expect(page.locator('#native-purple')).toBeHidden();
+  await expect(page.locator('#semantic-purple')).toBeHidden();
+  await expect(page.locator('#unrelated-orange')).toBeVisible();
+  await page.locator('#native-purple').evaluate(node => { node.style.backgroundColor = 'orange'; });
+  await expect(page.locator('#native-purple')).toBeVisible();
+  await row.evaluate(node => { node.removeAttribute('data-sidebar-indicator'); node.querySelector('#semantic-purple').remove(); });
+  await expect(row.locator('.cv-unread-badge')).toHaveCount(0);
+  await expect(page.locator('#native-purple')).not.toHaveAttribute('data-cv-row-unread-native', /.*/);
+});

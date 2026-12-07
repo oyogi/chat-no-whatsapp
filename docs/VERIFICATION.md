@@ -1,3 +1,11 @@
+# Validação da versão 0.7.3
+
+- Teste local com Chromium e DOM sintético: troca entre superfícies antigas ocultas e novas superfícies, remoção do marcador raiz, remontagem tardia, retorno ao chat anterior, desativação manual e retorno à rota de login.
+- O mesmo teste confirmou que as bolinhas roxas nativas ficam ocultas quando há uma bolinha verde, preservando outros indicadores; elementos reciclados recuperam seu estilo original.
+- Testes adicionais de integração foram incluídos para Chromium e Firefox no CI. Não houve acesso a uma sessão autenticada real.
+
+---
+
 # Validação da versão 0.7.2
 
 Data: **2026-12-07**. Correções: navegação entre conversas, horários dos balões e ícone combinado.

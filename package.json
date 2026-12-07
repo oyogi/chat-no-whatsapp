@@ -1,6 +1,6 @@
 {
   "name": "chat-no-whatsapp",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "private": true,
   "description": "An independent, local-only messenger-style theme for ChatGPT in Firefox.",
   "license": "MIT",
