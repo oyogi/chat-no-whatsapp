@@ -144,7 +144,7 @@
     "message": "Pesquisar conversas"
   },
   "tabAppearanceHint": {
-    "message": "Enquanto o tema está ativo, a aba identifica ChatGPT e ChatNoWhatsapp, com ícone verde original. O endereço continua chatgpt.com."
+    "message": "Enquanto o tema está ativo, a aba exibe ChatGPT, com ícone verde original. O endereço continua chatgpt.com."
   },
   "nativeTime": {
     "message": "Horário original: {time}"

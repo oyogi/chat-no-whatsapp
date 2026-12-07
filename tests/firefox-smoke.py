@@ -211,12 +211,12 @@ try:
     passed("storage changes reach existing content tab and user label remains text")
     driver.save_screenshot(str(OUTPUT / "firefox-classic-dark.png"))
 
-    assert driver.title == "ChatGPT · ChatNoWhatsapp"
+    assert driver.title == "ChatGPT"
     assert evaluate('return document.querySelector("link[rel=icon]").href').endswith("/assets/combined-icon.svg")
     native_title = "Native conversation after navigation"
     native_icon = "/next-native-icon.png"
     evaluate("document.title=arguments[0];document.querySelector('link[rel=icon]').setAttribute('href',arguments[1]);", native_title, native_icon)
-    wait.until(lambda _driver: driver.title == "ChatGPT · ChatNoWhatsapp")
+    wait.until(lambda _driver: driver.title == "ChatGPT")
     passed("ChatGPT title and independent icon apply automatically and track native updates")
 
     tab(popup_tab)
@@ -299,7 +299,7 @@ try:
     widths = evaluate("const a=document.querySelector('[data-cv-sidebar-panel]').getBoundingClientRect();const b=document.querySelector('#app-shell-sidebar').getBoundingClientRect();const c=document.querySelector('[data-cv-composer]').getBoundingClientRect();const m=document.querySelector('[data-cv-main]').getBoundingClientRect();return {panel:a.width,inner:b.width,composer:c.width,main:m.width}")
     assert abs(widths["panel"] - widths["inner"]) <= 2
     assert widths["composer"] > widths["main"] * 0.9
-    assert driver.title == "ChatGPT · ChatNoWhatsapp"
+    assert driver.title == "ChatGPT"
     passed("current Work thread has real message bubbles, full sidebar and aligned native composer", widths)
     metadata = evaluate("const photos=[...document.querySelectorAll('.cv-row-avatar .cv-photo')];const times=[...document.querySelectorAll('.cv-message-time')];return {photos:photos.length,rows:document.querySelectorAll('[data-cv-chat-row]').length,times:times.length,native:times.filter(n=>n.dataset.cvTimeSource==='native').length,unknown:times.filter(n=>n.hidden&&!n.hasAttribute('datetime')).length,local:photos.every(n=>getComputedStyle(n).backgroundImage.includes('/assets/chat-avatars.png'))}")
     assert metadata["photos"] == metadata["rows"] and metadata["photos"] > 0
@@ -341,7 +341,7 @@ try:
     wait.until(lambda _driver: evaluate("return document.querySelectorAll('.cv-typing').length") == 0)
     assert evaluate("return document.querySelectorAll('.cv-project-avatar > .cv-photo').length") >= 1
     assert evaluate("return document.querySelectorAll('.cv-project-avatar > .cv-project-badge [data-cv-icon=group]').length") >= 1
-    assert driver.find_element(By.CSS_SELECTOR, ".cv-sidebar-heading h2").text == "ChatGPT"
+    assert driver.find_element(By.CSS_SELECTOR, ".cv-sidebar-heading h2").text == "WhatsApp"
     passed("native processing drives static semibold typing text and project layers preserve the heading")
 
     evaluate("""

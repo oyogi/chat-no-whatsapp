@@ -1,6 +1,6 @@
 # Firefox Add-ons — preparação para submissão
 
-**ChatNoWhatsapp 1.0.0** é um pacote de teste não assinado. Não foi submetido ou aprovado.
+**ChatNoWhatsapp 1.0.1** é um pacote de teste não assinado. Não foi submetido ou aprovado.
 
 ## Pendência obrigatória
 
@@ -17,7 +17,7 @@ A versão usa o papel de parede e 19 vetores de interface do WhatsApp, conforme 
 
 ## Notas para a revisão (English)
 
-Independent appearance customization for chatgpt.com, not an official client or affiliate of OpenAI, Meta or WhatsApp. The website remains ChatGPT. The extension does not send requests, access credentials, transmit user data, or alter message submission. Settings remain in local extension storage. The tab explicitly identifies ChatGPT and ChatNoWhatsapp. Original timestamps are read from locally available page metadata or the message's native menu. No guessed timestamps are displayed.
+Independent appearance customization for chatgpt.com, not an official client or affiliate of OpenAI, Meta or WhatsApp. The website remains ChatGPT. The extension does not send requests, access credentials, transmit user data, or alter message submission. Settings remain in local extension storage. The tab explicitly identifies ChatGPT; the sidebar displays WhatsApp as a visual reference, not an official service. Original timestamps are read from locally available page metadata, the native message-menu properties or its displayed clock. Opening a menu may be required when its label is lazy-mounted. No guessed timestamps are displayed.
 
 For testing, open a ChatGPT conversation in Firefox 140 or later. Toggle the theme, switch conversations, open a native message menu, test a long draft and a wide table, and disable the theme to restore the native interface. If a test account is needed, supply a dedicated, authorized account through the private reviewer channel, never a personal login in the source package. Confirm third-party asset rights before submission.
 

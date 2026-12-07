@@ -492,3 +492,19 @@ test('timestamp index does not expose a remote history ingestion method', () => 
   assert.equal(index.ingestConversation, undefined);
   assert.equal(index.message('missing', {role: 'assistant'}), null);
 });
+
+
+test('native menu clock labels accept localized original times without inventing calendar dates', () => {
+  const metadata = load();
+  for (const [label, expected] of [
+    ['7 de dezembro de 2026 às 13:05', '13:05'],
+    ['Created 7 December 2026, 1:05 PM','13:05'],
+    ['terça-feira, 13:05', '13:05'],
+    ['13:05 ·', '13:05'],
+    ['13h05', '13:05'],
+    ['Tentar novamente 13:05',null],
+    ['13:71',null],
+    ['Create branch 13:05',null],
+  ]) assert.equal(metadata.parseMenuClock(label)?.display ?? null, expected);
+  assert.equal(metadata.parseMenuClock('13:05').date,undefined);
+});

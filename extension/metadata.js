@@ -38,6 +38,26 @@
     return new Date(milliseconds);
   }
 
+  function parseMenuClock(value) {
+    if (typeof value !== "string") return null;
+    const label = value.replace(/\s+/gu, " ").trim();
+    if (!label || label.length > 120 || /\b(?:retry|again|branch|novamente|ramificar|ramificação|copiar|copy|delete|excluir|regenerate)\b/iu.test(label)) return null;
+    const match = /(?:^|[^\d])(\d{1,2})(?::|h)(\d{2})(?::\d{2})?(?:\s*([ap])\.?m\.?)?(?![\d:])/iu.exec(label);
+    if (!match) return null;
+    const prefix = label.slice(0, match.index), suffix = label.slice(match.index + match[0].length);
+    const context = (prefix + " " + suffix).trim();
+    const folded = context.normalize("NFD").replace(/[\u0300-\u036f]/gu, "").toLowerCase();
+    // Accept a clock, a date/time label, or an explicit timestamp label, not
+    // arbitrary numbers in a menu action. No synthetic calendar date.
+    if (folded.replace(/[\s,.;:–—()|·•]+/gu, "") && !/^(?:as|at)$/u.test(folded) &&
+        !/(?:\b(?:today|yesterday|hoje|ontem|monday|tuesday|wednesday|thursday|friday|saturday|sunday|segunda|terca|quarta|quinta|sexta|sabado|domingo|sent|enviad[oa]|created|criad[oa]|horario|hora|timestamp|time|date|data)\b|\b(?:jan(?:uary|eiro)?|feb(?:ruary)?|fev(?:ereiro)?|mar(?:ch|co)?|apr(?:il)?|abr(?:il)?|may|mai(?:o)?|jun(?:e|ho)?|jul(?:y|ho)?|aug(?:ust)?|ago(?:sto)?|sep(?:tember)?|set(?:embro)?|oct(?:ober)?|out(?:ubro)?|nov(?:ember|embro)?|dec(?:ember)?|dez(?:embro)?)\b|\d{1,4}[/.–-]\d{1,2})/iu.test(folded)) return null;
+    let hour = Number(match[1]);
+    const minute = Number(match[2]);
+    if (minute > 59 || hour > 23 || (match[3] && (hour < 1 || hour > 12))) return null;
+    if (match[3]) hour = hour % 12 + (match[3].toLowerCase() === "p" ? 12 : 0);
+    return {display: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`, label, source: "native-menu"};
+  }
+
   function createSidebarDateFormatter({locale, timeZone, yesterdayLabel} = {}) {
     const clock = new Intl.DateTimeFormat(locale, {timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
     const weekday = new Intl.DateTimeFormat(locale, {timeZone, weekday: "long"});
@@ -204,7 +224,7 @@
   // methods, Fiber state/hooks and global application stores are never read.
   const unwrapNative = typeof globalThis.XPCNativeWrapper === "function" ? ownData(globalThis.XPCNativeWrapper, "unwrap") : null;
   function pageHost(node) {
-    try { return typeof unwrapNative === "function" ? unwrapNative(node) : node; } catch { return null; }
+    try { return typeof unwrapNative === "function" ? unwrapNative(node) : (node.wrappedJSObject || node); } catch { return null; }
   }
 
   function messageAt(node, options) {
@@ -316,6 +336,59 @@
       if (matches.size === 1) return matches.values().next().value;
     }
     return null;
+  }
+
+  // Some Radix menus already contain their timestamp JSX before they are
+  // mounted. Read only the local action group, its React props and children.
+  // No hooks, stores, handlers, getters or executable page code are used.
+  function menuClockAt(trigger, group) {
+    if (!trigger || !group?.contains(trigger)) return null;
+    const roots = [], hosts = new Set(), fibers = new Set();
+    for (let node = trigger, depth = 0; node && depth < 8; node = node.parentElement, depth++) {
+      const exposed = pageHost(node);
+      if (exposed) hosts.add(exposed);
+      if (node === group) break;
+    }
+    const boundary = pageHost(group);
+    if (!hosts.has(boundary)) return null;
+    for (const host of hosts) {
+      let names;
+      try { names = Object.getOwnPropertyNames(host); } catch { continue; }
+      if (names.length > 256) continue;
+      for (const name of names) {
+        if (/^__reactProps\$/u.test(name)) roots.push(ownData(host, name));
+        if (!/^__reactFiber\$/u.test(name)) continue;
+        for (let fiber = ownData(host, name); fiber && typeof fiber === "object" && !fibers.has(fiber) && fibers.size < 32; fiber = ownData(fiber, "return")) {
+          const tag = ownData(fiber, "tag"), state = ownData(fiber, "stateNode");
+          if (tag === 3 || tag === 4 || ((tag === 5 || tag === 6) && state && !hosts.has(state))) break;
+          fibers.add(fiber);
+          roots.push(ownData(fiber, "memoizedProps"));
+          if (state === boundary) break;
+        }
+      }
+    }
+    const seen = new Set(), values = new Map();
+    const queue = roots.map(value => ({value, depth: 0}));
+    let cursor = 0;
+    for (; cursor < queue.length && cursor < 240; cursor++) {
+      const {value, depth} = queue[cursor];
+      const stamp = parseMenuClock(value);
+      if (stamp) { values.set(stamp.display, stamp); continue; }
+      if (!value || typeof value !== "object" || depth > 10 || seen.has(value)) continue;
+      seen.add(value);
+      let array;
+      try { array = Array.isArray(value); } catch { continue; }
+      if (array) {
+        const length = ownData(value, "length");
+        if (Number.isInteger(length) && length <= 64) for (let index = 0; index < length; index++) queue.push({value: ownData(value, String(index)), depth: depth + 1});
+      } else {
+        for (const field of ["props", "children", "title", "aria-label", "label", "timestampLabel", "formattedTimestamp", "formattedTime"]) {
+          const child = ownData(value, field);
+          if (typeof child === "string" || (child && typeof child === "object")) queue.push({value: child, depth: depth + 1});
+        }
+      }
+    }
+    return cursor === queue.length && values.size === 1 ? values.values().next().value : null;
   }
 
   function createTimestampIndex(document) {
@@ -445,5 +518,5 @@
     });
   }
 
-  globalThis.ChatNoWhatsappMetadata = Object.freeze({parseTimestamp, createSidebarDateFormatter, createTimestampIndex, createAvatarAssignments});
+  globalThis.ChatNoWhatsappMetadata = Object.freeze({parseTimestamp, parseMenuClock, menuClockAt, createSidebarDateFormatter, createTimestampIndex, createAvatarAssignments});
 })();

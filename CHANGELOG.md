@@ -2,6 +2,13 @@
 
 Notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.0.1 — 2026-12-07
+
+- Restore the WhatsApp sidebar text and keep the tab title as ChatGPT.
+- Support native primary-pointer Radix triggers, keyboard fallback and browser command popovers. Resolve chat actions against the active conversation row.
+- Read original clock labels from the message's own local menu props or lazily mounted native menu, including nested localized labels. Missing clocks remain hidden; no history API or session access.
+- Add regression coverage for isolated message clocks and both native chat-menu variants.
+
 ## 1.0.0 — 2026-12-07
 
 ### Fixed

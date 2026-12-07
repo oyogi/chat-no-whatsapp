@@ -1,3 +1,12 @@
+# Validação da versão 1.0.1
+
+- Chromium local, com fixture sintética e acesso de rede bloqueado: horário 13:05 obtido das propriedades do menu antes da abertura; horário 14:37 de outra mensagem obtido de um menu nativo montado com atraso, com texto em spans aninhados. Uma terceira mensagem sem dados permaneceu sem horário.
+- O menu do cabeçalho abriu pelo evento pointerdown; a alternativa na linha selecionada abriu o popover nativo. Ações originais permaneceram executáveis.
+- Título da aba ChatGPT e cabeçalho WhatsApp; sintaxe JavaScript e integridade do ZIP verificadas. Sem chamadas a APIs internas ou acesso a credenciais.
+- Os cenários de integração foram adicionados ao CI; a disponibilidade dos metadados em uma sessão autenticada real continua sem confirmação. Não foram executados testes locais no Firefox nesta rodada.
+
+---
+
 # Validação da versão 1.0.0
 
 - Replay local de HTML fornecido, com scripts do site e requisições externas bloqueados: três tabelas DIL que ultrapassavam o balão ficaram dentro da mensagem após aplicar o CSS corrigido.

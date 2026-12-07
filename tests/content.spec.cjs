@@ -440,10 +440,10 @@ test('lifecycle: native removal of owned chrome and root markers repairs once an
 test('enabled theme identifies ChatGPT in the tab and restores the latest native SPA title and icon', async ({ page }) => {
   await loadFixture(page);
   expect(await page.evaluate(() => window.__nativeMetadata.title)).toBe('Weekend project – ChatGPT');
-  await expect(page).toHaveTitle('ChatGPT · ChatNoWhatsapp');
+  await expect(page).toHaveTitle('ChatGPT');
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /__chatveil-extension\/assets\/combined-icon\.svg$/);
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('type', 'image/svg+xml');
-  await expect(page.locator('.cv-sidebar-heading h2')).toHaveText('ChatGPT');
+  await expect(page.locator('.cv-sidebar-heading h2')).toHaveText('WhatsApp');
   await expect(page.locator('.cv-contact small')).toHaveCount(0);
   await page.evaluate(() => {
     history.pushState({}, '', '/c/new-native-topic');
@@ -451,7 +451,7 @@ test('enabled theme identifies ChatGPT in the tab and restores the latest native
     // A page may update only href, leaving its existing type/sizes unchanged.
     document.querySelector('link[rel="icon"]').setAttribute('href', '/next-icon.png');
   });
-  await expect(page).toHaveTitle('ChatGPT · ChatNoWhatsapp');
+  await expect(page).toHaveTitle('ChatGPT');
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /combined-icon\.svg$/);
   await preferences(page, { enabled: false });
   await expect(page).toHaveTitle('New native topic – ChatGPT');
@@ -459,7 +459,7 @@ test('enabled theme identifies ChatGPT in the tab and restores the latest native
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('type', 'image/png');
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('sizes', '32x32');
   await preferences(page, { enabled: true });
-  await expect(page).toHaveTitle('ChatGPT · ChatNoWhatsapp');
+  await expect(page).toHaveTitle('ChatGPT');
   await preferences(page, { enabled: false });
   await expect(page).toHaveTitle('New native topic – ChatGPT');
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/next-icon.png');
@@ -881,7 +881,7 @@ test('reference heading, search surface and filter weight retain their measured 
   await loadFixture(page, 'work-thread', { settings: { colorScheme: 'dark' } });
   const heading = page.locator('.cv-sidebar-heading h2');
   await expect(heading).toBeVisible();
-  await expect(heading).toHaveText('ChatGPT');
+  await expect(heading).toHaveText('WhatsApp');
   await expect(page.locator('.cv-sidebar-heading svg.cv-wordmark')).toHaveCount(0);
   await expect(page.locator('.cv-search')).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.1)');
   const weights = await page.locator('.cv-filter').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).fontWeight));
@@ -2632,4 +2632,90 @@ test('v1.0: rich tables stay inside the message and scroll independently on wide
       return a.left>=b.left-2 && a.right<=b.right+2 && getComputedStyle(node).overflowX==='auto';
     })).toBe(true);
   }
+});
+
+
+test('v1.0.1: pointer-driven native menus recover distinct clocks, including lazy nested labels', async ({page}) => {
+  await loadFixture(page, 'classic-chat', {beforeTheme: async page => {
+    await page.evaluate(() => {
+      const messages = [...document.querySelectorAll('[data-message-author-role="assistant"]')];
+      for (const [i, message] of messages.entries()) {
+        message.setAttribute('data-message-id', 'native-clock-' + i);
+        const trigger = document.createElement('button');
+        trigger.type = 'button'; trigger.id = 'radix-native-clock-' + i;
+        trigger.setAttribute('aria-label', 'More actions');
+        trigger.setAttribute('aria-haspopup', 'menu'); trigger.setAttribute('aria-expanded', 'false');
+        trigger.setAttribute('data-state', 'closed');
+        message.parentElement.querySelector('.native-actions').append(trigger);
+        if (i === 0) trigger.__reactProps$synthetic = {children: {props: {children: [{props: {children: 'Created 7 December 2026, 1:05 PM'}}, {props: {children: 'Try again'}}]}}};
+        trigger.addEventListener('pointerdown', event => {
+          if (event.button !== 0 || event.ctrlKey) return;
+          event.preventDefault();
+          trigger.setAttribute('aria-expanded', 'true'); trigger.setAttribute('data-state', 'open');
+          setTimeout(() => {
+            const menu = document.createElement('div');
+            menu.id = 'clock-menu-' + i; menu.setAttribute('role', 'menu'); menu.setAttribute('data-state', 'open');
+            menu.setAttribute('aria-labelledby', trigger.id);
+            trigger.setAttribute('aria-controls', menu.id);
+            Object.assign(menu.style,{position:'fixed',top:'90px',left:'400px',zIndex:99999,background:'white',padding:'12px'});
+            const stamp = document.createElement('div');
+            stamp.setAttribute('role','menuitem');
+            stamp.insertAdjacentHTML('beforeend','<span><span>7 de dezembro de 2026, </span><span>14:37</span></span>');
+            menu.append(stamp);
+            const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Native action'; close.setAttribute('role','menuitem');
+            close.addEventListener('click',() => { menu.remove(); trigger.setAttribute('aria-expanded','false'); trigger.setAttribute('data-state','closed'); });
+            menu.append(close); document.body.append(menu);
+          }, 80);
+        });
+      }
+      const chat = document.createElement('button'); chat.type='button'; chat.id='radix-pointer-chat';
+      chat.setAttribute('aria-label','Chat actions'); chat.setAttribute('aria-haspopup','menu'); chat.setAttribute('aria-expanded','false'); chat.setAttribute('data-state','closed');
+      document.querySelector('#page-header').append(chat);
+      chat.addEventListener('pointerdown', event => {
+        event.preventDefault(); chat.setAttribute('aria-expanded','true'); chat.setAttribute('data-state','open');
+        const menu = document.createElement('div'); menu.id='pointer-chat-menu'; menu.setAttribute('role','menu'); menu.setAttribute('data-state','open'); menu.setAttribute('aria-labelledby',chat.id);
+        Object.assign(menu.style,{position:'fixed',top:'90px',left:'400px',zIndex:99999,background:'white',padding:'12px'});
+        const item=document.createElement('button'); item.type='button'; item.textContent='Original chat action';
+        item.addEventListener('click',()=>{menu.remove();chat.setAttribute('aria-expanded','false');chat.setAttribute('data-state','closed');});
+        menu.append(item);document.body.append(menu);
+      });
+    });
+  }});
+  const first = page.locator('[data-message-id="native-clock-0"]');
+  const second = page.locator('[data-message-id="native-clock-1"]');
+  await expect(first.locator('.cv-message-time')).toHaveText('13:05');
+  await expect(second.locator('.cv-message-time')).toBeHidden();
+  await second.hover();
+  await second.locator('.cv-message-menu-button').click();
+  await expect(page.locator('#clock-menu-1')).toBeVisible();
+  await expect(second.locator('.cv-message-time')).toHaveText('14:37');
+  await expect(first.locator('.cv-message-time')).toHaveText('13:05');
+  await page.locator('#clock-menu-1').getByText('Native action').click();
+  await expect(page.locator('#clock-menu-1')).toHaveCount(0);
+  await page.locator('[data-cv-menu-scope="chat"] .cv-menu-toggle').click();
+  await page.locator('[data-cv-menu-scope="chat"] button[aria-label="Chat actions"]').click();
+  await expect(page.locator('#pointer-chat-menu')).toBeVisible();
+  await page.locator('#pointer-chat-menu').getByText('Original chat action').click();
+  await expect(page.locator('#pointer-chat-menu')).toHaveCount(0);
+});
+
+test('v1.0.1: chat action fallback uses the selected row with a native browser popover', async ({page}) => {
+  await loadFixture(page, 'classic-chat', {beforeTheme: async page => {
+    await page.evaluate(() => {
+      const row = document.querySelector('a[href="/c/weekend"]').closest('li');
+      row.setAttribute('aria-current','page'); row.querySelector('a').removeAttribute('aria-current');
+      const button = document.createElement('button'); button.type='button'; button.id='native-row-chat';
+      button.setAttribute('aria-label','Chat actions'); button.setAttribute('aria-haspopup','menu');
+      button.setAttribute('command','toggle-popover'); button.setAttribute('commandfor','native-row-menu');
+      const popup = document.createElement('div'); popup.id='native-row-menu'; popup.setAttribute('popover','auto'); popup.setAttribute('data-native-menu-surface',button.id);
+      const menu = document.createElement('div'); menu.setAttribute('role','menu');
+      const action = document.createElement('button'); action.type='button'; action.textContent='Original rename'; action.setAttribute('role','menuitem');
+      action.addEventListener('click',()=>popup.hidePopover()); menu.append(action);popup.append(menu);row.append(button,popup);
+    });
+  }});
+  await page.locator('[data-cv-menu-scope="chat"] .cv-menu-toggle').click();
+  await page.locator('[data-cv-menu-scope="chat"] button[aria-label="Chat actions"]').click();
+  await expect.poll(() => page.locator('#native-row-menu').evaluate(el=>el.matches(':popover-open'))).toBe(true);
+  await page.locator('#native-row-menu').getByText('Original rename').click();
+  await expect.poll(() => page.locator('#native-row-menu').evaluate(el=>el.matches(':popover-open'))).toBe(false);
 });

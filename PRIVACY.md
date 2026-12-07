@@ -1,12 +1,12 @@
 # Política de privacidade / Privacy policy
 
-Vigência / Effective date: **2026-12-07**. Aplica-se ao / Applies to **ChatNoWhatsapp 1.0.0**.
+Vigência / Effective date: **2026-12-07**. Aplica-se ao / Applies to **ChatNoWhatsapp 1.0.1**.
 
 ## Português
 
 ### O que a extensão faz
 
-ChatNoWhatsapp modifica localmente a apresentação de `chatgpt.com`. Para isso, acessa o DOM da página, identifica mensagens e controles e usa títulos e categorias já presentes na navegação para os filtros laterais. Os atalhos acionam funções existentes no site. Enquanto o tema está ativo, a aba identifica ChatGPT e ChatNoWhatsapp com um ícone original; a barra lateral identifica ChatGPT. O conteúdo continua no navegador e não é enviado pela extensão a servidores, ao desenvolvedor ou a terceiros.
+ChatNoWhatsapp modifica localmente a apresentação de `chatgpt.com`. Para isso, acessa o DOM da página, identifica mensagens e controles e usa títulos e categorias já presentes na navegação para os filtros laterais. Os atalhos acionam funções existentes no site. Enquanto o tema está ativo, a aba usa o título ChatGPT e um ícone original; o cabeçalho lateral exibe WhatsApp como referência visual. O conteúdo continua no navegador e não é enviado pela extensão a servidores, ao desenvolvedor ou a terceiros.
 
 ### Preferências locais
 
@@ -16,7 +16,7 @@ A extensão guarda suas preferências no `browser.storage.local`. As quatro pref
 
 As 16 fotos decorativas foram geradas para o projeto e estão incluídas em um PNG local. Pessoas retratadas são fictícias; a extensão não importa fotos de contatos nem consulta serviços externos para obter avatares. A atribuição de avatares evita repetições entre as conversas e mantém a imagem correspondente no cabeçalho. As associações usam somente informações da página em memória, sem gravar identificadores ou histórico.
 
-Os horários vêm somente de metadados originais do ChatGPT. A extensão lê dados presentes no DOM, na hidratação e nos elementos das mensagens. Quando o horário não está nesses dados, consulta o histórico da conversa aberta em `chatgpt.com/backend-api/conversations/{id}` (ou o endpoint legado `conversation/{id}`), usando uma requisição GET autenticada para o próprio ChatGPT. Se necessário, obtém temporariamente um token de sessão em `chatgpt.com/api/auth/session` para essa consulta; o token nunca é armazenado, registrado ou enviado a outro domínio. A leitura é limitada e guarda em memória apenas identificadores, autores e horários, descartados ao navegar para outra conversa. Também pode ler o horário original do menu nativo associado à mensagem, mantendo-o somente em memória. Horários sem confirmação continuam ocultos; não são inventados nem persistidos. A API é interna e pode mudar ou estar indisponível.
+Os horários vêm somente de metadados nativos já fornecidos pelo ChatGPT. A extensão pode ler elementos semânticos e dados inertes de hidratação presentes na própria página para localizar datas de criação ou atualização de conversas. Também pode consultar metadados associados ao elemento de uma mensagem, exigindo correspondência exata de seu identificador, com leitura limitada e sem executar getters ou procurar estados globais. Ela não executa esses dados. Não consulta endpoints de histórico ou sessão, não lê tokens de autenticação e não realiza requisições de rede. Também pode aproveitar o horário que o próprio menu nativo da mensagem apresenta. Um horário de mensagem só aparece quando o dado original está disponível. Quando falta informação, o horário fica oculto. A consulta e a associação com os itens visíveis acontecem apenas em memória; nenhum horário é inventado ou persistido.
 
 O indicador “digitando…” acompanha os sinais nativos de processamento, sem animação. Agendamentos recebem uma marca no avatar. A bolinha de mensagens novas usa o estado e a quantidade expostos pelo site; se a quantidade for desconhecida, mostra apenas um ponto. Na ausência desse estado nativo, pode contar conclusões de processamento observadas enquanto a conversa não estava sendo lida. Essa contagem é mantida somente em memória, desaparece quando a última mensagem fica visível e é descartada ao desativar ou recarregar a página. Carregar o histórico, renomear uma conversa ou alterar sua data não cria uma nova contagem. As marcas duplas dos previews e balões são decorativas, sem afirmar entrega ou leitura por outra pessoa.
 
@@ -24,7 +24,7 @@ O seletor de emojis insere símbolos no editor existente. O clipe e os atalhos c
 
 ### Rede e terceiros
 
-ChatNoWhatsapp não possui backend, telemetria, publicidade, rastreamento, SDKs de análise nem código remoto. Não realiza requisições para APIs de ChatGPT ou WhatsApp. Avatares, fundo e favicon estão incluídos no pacote e são carregados localmente, sem requisições a serviços de imagens ou ao WhatsApp durante o uso. Não compartilha dados e não vende informações.
+ChatNoWhatsapp não possui backend, telemetria, publicidade, rastreamento, SDKs de análise nem código remoto. A extensão não realiza requisições de rede. Avatares, fundo e favicon estão incluídos no pacote e são carregados localmente, sem requisições a serviços de imagens ou ao WhatsApp durante o uso. Não compartilha dados e não vende informações.
 
 O próprio site ChatGPT continua enviando e recebendo dados para funcionar. O processamento das mensagens pelo serviço é regido pelas políticas da OpenAI, não por esta política. Alterar a aparência não torna o serviço WhatsApp nem acrescenta criptografia de ponta a ponta.
 
@@ -40,7 +40,7 @@ Mudanças materiais nesta política acompanharão uma versão identificada da ex
 
 ### What the extension does
 
-ChatNoWhatsapp changes the presentation of `chatgpt.com` locally. It accesses the page DOM, identifies messages and controls, and uses titles and categories already present in the navigation for sidebar filtering. Shortcuts invoke existing site functions. While the theme is active, the tab identifies ChatGPT and ChatNoWhatsapp with an original icon; the sidebar identifies ChatGPT. This content stays in the browser and is not sent by the extension to servers, the developer or third parties.
+ChatNoWhatsapp changes the presentation of `chatgpt.com` locally. It accesses the page DOM, identifies messages and controls, and uses titles and categories already present in the navigation for sidebar filtering. Shortcuts invoke existing site functions. While the theme is active, the tab uses the title ChatGPT and an original icon; the sidebar heading displays WhatsApp as a visual reference. This content stays in the browser and is not sent by the extension to servers, the developer or third parties.
 
 ### Local preferences
 
@@ -50,7 +50,7 @@ The extension stores preferences in `browser.storage.local`. Its four active pre
 
 The 16 decorative photos were generated for the project and are bundled in a local PNG. Depicted people are fictional; the extension does not import contact photos or query external avatar services. Avatar assignment avoids repetition across conversations and keeps the matching picture in the header. These associations use page information in memory only, without persisting identifiers or history.
 
-Times only come from original ChatGPT metadata. The extension reads available DOM, hydration and message-element data. When the timestamp is absent, it makes a bounded authenticated GET request to the open conversation's history on `chatgpt.com/backend-api/conversations/{id}` (or the legacy `conversation/{id}` endpoint). If required, it obtains a session token temporarily from `chatgpt.com/api/auth/session`; that token is never stored, logged or sent outside ChatGPT. Only message IDs, authors and original times are retained in page memory, and history data is discarded on conversation changes. The native message menu is another source of original clock labels, held only in page memory. Missing or unverified times remain hidden; nothing is fabricated or persisted. This internal endpoint can change or become unavailable.
+Times only come from native metadata already provided by ChatGPT. The extension may read semantic elements and inert hydration data embedded in the page to locate conversation creation or update dates. It may also consult metadata attached to a message element, requiring an exact identifier match through bounded reads without invoking getters or searching global stores. It does not execute that data. It does not query history or session endpoints, read authentication tokens, or make network requests. The original clock label in the native message menu may also be used. A message time only appears when its original value is available. Missing times stay hidden. Lookup and association with visible items happen in memory only; no times are invented or persisted.
 
 The “typing…” indicator follows native processing signals without animation. Scheduled conversations receive an avatar badge. New-message badges use the state and count exposed by the site; an unknown count appears as a dot. When no native unread state exists, the extension may count processing completions it observed while the conversation was not being read. This count stays in memory, clears when the latest message becomes visible, and is discarded when the theme is disabled or the page reloads. Loading history, renaming a conversation or changing its date does not create a new count. Double-check marks in previews and bubbles are decorative and do not assert delivery or reading by another person.
 
