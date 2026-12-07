@@ -2,6 +2,19 @@
 
 Notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.1 — 2026-12-07
+
+### Fixed
+
+- Kept the emoji picker open during internal focus changes, so clicking any emoji inserts it at the native editor's caret and preserves undo.
+- Updated open shortcut menus when native labels or availability change, preserving the focused item and native popup focus. Copy actions return keyboard focus to their message chevron.
+- Matched hydrated message times to their original author and an unambiguous identity. Local props take priority over broader ancestor records; ambiguous candidates stay without a timestamp.
+- Used original thread IDs for task avatars, so same-title tasks remain distinct and renaming a task preserves its picture. Recycled row IDs and links refresh without waiting for an unrelated page change.
+
+### Validation
+
+- Added regressions for these cases, including non-first emoji clicks and shared message IDs in the packaged Firefox extension. Results and limits are recorded in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+
 ## 0.7.0 — 2026-12-07
 
 Development release; packages remain unsigned and no AMO submission is claimed.

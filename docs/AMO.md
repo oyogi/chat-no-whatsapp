@@ -1,6 +1,6 @@
 # Publicação no Firefox Add-ons
 
-Este documento prepara uma possível submissão do **ChatNoWhatsapp 0.7.0**. A versão atual é de desenvolvimento, com código público no GitHub: a publicação na AMO depende de resolver os direitos sobre ativos e marca, além dos testes de aceitação. Não houve submissão, assinatura ou aprovação da Mozilla, e os testes com fixtures não comprovam uso em uma conta real do ChatGPT.
+Este documento prepara uma possível submissão do **ChatNoWhatsapp 0.7.1**. A versão atual é de desenvolvimento, com código público no GitHub: a publicação na AMO depende de resolver os direitos sobre ativos e marca, além dos testes de aceitação. Não houve submissão, assinatura ou aprovação da Mozilla, e os testes com fixtures não comprovam uso em uma conta real do ChatGPT.
 
 ## Antes de distribuir publicamente
 
@@ -113,7 +113,7 @@ ChatNoWhatsapp is independent and is not affiliated with, sponsored by or endors
 
 The extension is a local presentation layer for ChatGPT. It has no service integration with WhatsApp. It uses the existing page DOM and native composer rather than intercepting network requests or calling an undocumented API. It never supplies login credentials or extracts authentication tokens.
 
-Version 0.7.0 retains the adapters for the supplied ChatGPT Work conversation structure, including `data-user-message-bubble` and `data-chatgpt-assistant-response` containers. It also recognizes the activity container immediately following `data-chatgpt-agent-turn-start`, keeping native progress actions intact. Its Gecko identity remains `chat-no-whatsapp@oyogi`. Navigation and filters act on real site elements; the extension does not add conversations or fabricate original metadata. Sidebar dimensions follow the supplied reference in CSS pixels; screenshots must account for browser zoom and display scaling.
+Version 0.7.1 retains the adapters for the supplied ChatGPT Work conversation structure, including `data-user-message-bubble` and `data-chatgpt-assistant-response` containers. It also recognizes the activity container immediately following `data-chatgpt-agent-turn-start`, keeping native progress actions intact. Its Gecko identity remains `chat-no-whatsapp@oyogi`. Navigation and filters act on real site elements; the extension does not add conversations or fabricate original metadata. Sidebar dimensions follow the supplied reference in CSS pixels; screenshots must account for browser zoom and display scaling.
 
 The bundled `assets/chat-avatars.png` is an original generated 4×4 atlas of eight fictional adults, two pets and six nature/object pictures. Avatar assignment avoids repeating available pictures across conversations, keeps associations in memory and matches the selected conversation's header. These pictures do not identify the owners of ChatGPT conversations or import personal contacts. The extension's own toolbar/popup icon is also original and is separate from the themed page's WhatsApp favicon.
 
@@ -170,9 +170,9 @@ O build produz:
 
 | Arquivo | Uso |
 | --- | --- |
-| `dist/chat-no-whatsapp-0.7.0.zip` | Pacote instalável para testes; submissão após resolver os requisitos deste guia. |
-| `dist/chat-no-whatsapp-0.7.0.xpi` | Mesmo pacote com a extensão de arquivo do Firefox; ainda não assinado. |
-| `dist/chat-no-whatsapp-source-0.7.0.zip` | Fontes rastreadas no Git, testes, lockfile e instruções para revisão ou desenvolvimento; não instalar. |
+| `dist/chat-no-whatsapp-0.7.1.zip` | Pacote instalável para testes; submissão após resolver os requisitos deste guia. |
+| `dist/chat-no-whatsapp-0.7.1.xpi` | Mesmo pacote com a extensão de arquivo do Firefox; ainda não assinado. |
+| `dist/chat-no-whatsapp-source-0.7.1.zip` | Fontes rastreadas no Git, testes, lockfile e instruções para revisão ou desenvolvimento; não instalar. |
 
 O ZIP de instalação deve conter `manifest.json` diretamente na raiz, sem uma pasta extra envolvendo a extensão. Não inclua `.git`, `node_modules`, caches, relatórios pessoais, fixtures, HTMLs fornecidos pelo usuário ou segredos no pacote instalado.
 

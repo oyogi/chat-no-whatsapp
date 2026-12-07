@@ -1,8 +1,8 @@
 # Testes e aceitação
 
-Este documento descreve os procedimentos e a matriz de aceitação da versão **0.7.0**. Os resultados efetivamente executados ficam em [VERIFICATION.md](VERIFICATION.md).
+Este documento descreve os procedimentos e a matriz de aceitação da versão **0.7.1**. Os resultados efetivamente executados ficam em [VERIFICATION.md](VERIFICATION.md).
 
-Foram aprovados 38 testes de unidade/contrato, web-ext com 0 erros/avisos/notices e 30 verificações do XPI intacto em Firefox 161.0.1. O Chromium aprovou 64/65 na rodada integrada; o único assert restante foi corrigido e aprovado em reexecução isolada, 1/1. Os casos manuais abaixo continuam sem execução e não devem ser marcados como aprovados por inferência a partir de fixtures ou replay.
+Os resultados pertencem à versão e ao ambiente registrados no relatório de validação. Os casos manuais abaixo continuam sem execução e não devem ser marcados como aprovados por inferência a partir de fixtures ou replay.
 
 O ID Gecko continua sendo **`chat-no-whatsapp@oyogi`**. Não altere manifesto, ID ou permissões do pacote para fazer um teste passar.
 
@@ -24,7 +24,7 @@ Registre data, versão/commit, sistema, versão do Firefox e resultado de cada c
 
 As referências do ChatGPT fornecidas incluem a página inicial Work e uma conversa Work atual com mensagens, barra lateral, compositor, cartão de pergunta e painel de resultados. As referências do WhatsApp incluem uma conversa aberta. As fixtures versionadas são independentes, com conteúdo e identificadores fictícios; os dumps privados e os estilos da aplicação usados no replay não integram o repositório.
 
-`npm run test:browser` executa todos os projetos configurados quando os navegadores estão disponíveis. A matriz atual contém **59 cenários de conteúdo, 1 de metadados e 5 de popup por navegador**, em Chromium e Firefox: **130 casos configurados**. A existência dessa configuração não constitui aprovação; confira a execução e o SHA no [workflow do repositório](https://github.com/oyogi/chat-no-whatsapp/actions/workflows/ci.yml).
+`npm run test:browser` executa todos os projetos configurados quando os navegadores estão disponíveis. A matriz atual contém **64 cenários de conteúdo, 1 de metadados e 5 de popup por navegador**, em Chromium e Firefox: **140 casos configurados**. A existência dessa configuração não constitui aprovação; confira a execução e o SHA no [workflow do repositório](https://github.com/oyogi/chat-no-whatsapp/actions/workflows/ci.yml).
 
 O Chromium local pode ser selecionado com `CHATVEIL_CHROMIUM_PATH`. O projeto Firefox do Playwright e o harness que instala o XPI são camadas distintas. Nenhuma delas substitui a aceitação em Firefox com sessão real. Instalações temporárias também não reproduzem integralmente o pedido de permissões de uma instalação assinada.
 
@@ -38,11 +38,15 @@ A fixture representa o ramo de atividade que antecede a resposta final. O teste 
 
 ### Horários originais
 
+Listas de IDs compartilhadas exigem correspondência de autor e identidade inequívoca. A suíte cobre usuário e assistente com horários distintos, correções sem autor, dois candidatos do mesmo papel e prioridade dos props locais. Uma fonte ambígua deve continuar sem horário.
+
 Desde a versão 0.5.0 não existe fallback baseado na primeira exibição. Os testes usam metadados ISO sintéticos, estruturas JSON e frames de hidratação para verificar correspondência por identidade, atualização de registros, exclusão de datas citadas em texto e tratamento de valores ausentes ou inválidos. Há também leitura limitada de props/Fiber acessíveis no elemento da mensagem, com correspondência exata de ID, sem getters nem varredura de estados globais. Horários de atualização da conversa não podem ser usados como horários de envio de mensagens. O parser aceita apenas dados permitidos: não executa os scripts que transportam esses dados, não acessa a rede e não grava histórico.
 
 A auditoria de referência dos arquivos reais, registrada na 0.5, confirmou **14/14 horários originais de conversas em cada um dos dois snapshots**, com zero scripts executados e zero requisições. No HTML salvo da conversa, havia quatro balões e oito identidades nativas candidatas de mensagem, mas nenhum horário original de mensagem correspondente. O arquivo HTML não conserva as propriedades React mantidas em memória numa sessão ativa. A sidebar pode, portanto, apresentar horário enquanto os balões do replay permanecem sem hora. As fixtures com horários conhecidos demonstram o tratamento dessa entrada; não garantem que toda conta ou página real a forneça.
 
 ### Imagens, ícones e ações
+
+Tarefas de mesmo título devem ter fotos distintas quando seus IDs nativos diferem. Renomear preserva a foto; reciclar o ID ou o link atualiza a associação. Os menus abertos acompanham mudanças de rótulo e disponibilidade sem recriar o item em foco. Os testes cobrem rótulos externos, menus inteiramente desabilitados, retorno de foco após copiar e cliques em emojis fora da primeira posição.
 
 O atlas contém 16 imagens decorativas locais. Conversas adicionais recebem identidades gráficas procedurais distintas, evitando reutilizar uma foto entre os itens carregados. A imagem da conversa selecionada deve corresponder à do cabeçalho, inclusive após reordenar a lista. A associação fica em memória; essas imagens não identificam contatos reais.
 
