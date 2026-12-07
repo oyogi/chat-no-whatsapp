@@ -1,6 +1,6 @@
 # Publicação no Firefox Add-ons
 
-Este documento prepara uma possível submissão do **ChatNoWhatsapp 0.4.0**. A versão atual é de desenvolvimento privado: a distribuição pública depende de resolver os direitos sobre ativos e marca, além dos testes de aceitação. Não houve submissão, assinatura ou aprovação da Mozilla, e os testes com fixtures não comprovam uso em uma conta real do ChatGPT.
+Este documento prepara uma possível submissão do **ChatNoWhatsapp 0.5.0**. A versão atual é de desenvolvimento privado: a distribuição pública depende de resolver os direitos sobre ativos e marca, além dos testes de aceitação. Não houve submissão, assinatura ou aprovação da Mozilla, e os testes com fixtures não comprovam uso em uma conta real do ChatGPT.
 
 ## Antes de distribuir publicamente
 
@@ -19,15 +19,19 @@ As [diretrizes da Meta](https://www.meta.com/brand/resources/whatsapp/whatsapp-b
 - Código e ativos incluídos no pacote, sem minificação, backend ou bibliotecas de execução.
 - Produto identificado como ChatNoWhatsapp no popup; nenhuma afiliação com OpenAI, WhatsApp ou Meta.
 - Cabeçalho lateral e título da aba WhatsApp; favicon e fundo do WhatsApp incluídos localmente, com direitos de redistribuição ainda a resolver.
-- Tema escuro como padrão de novas instalações; preferências compatíveis existentes preservadas.
+- Tema escuro como padrão de novas instalações.
 - Quatro preferências: ativação, esquema de cores, nome do assistente e exibição de controles nativos.
 - Barra lateral e filtros ligados aos itens reais do site; adaptação à estrutura da conversa Work fornecida e preservação dos controles nativos.
-- Avatares decorativos locais, com imagem correspondente na lista e no cabeçalho da conversa.
-- Horários semânticos do site quando disponíveis; caso contrário, primeira exibição local na sessão, com origem indicada e sem persistência.
+- Avatares decorativos locais atribuídos para evitar repetições, com imagem correspondente na lista e no cabeçalho da conversa.
+- Horários originais já presentes nos dados nativos da página, consultados apenas em memória; horários ausentes ficam ocultos.
 - Seletor de 24 emojis no editor nativo, anexo nativo pelo clipe e atalhos de voz/vídeo somente para ações existentes.
 - Tratamento da área de atividades do Work em streaming, preservando seus controles de progresso.
 
 O mínimo 140 permite usar o mecanismo integrado de declaração de coleta. Novas submissões à AMO precisam declarar também a ausência de coleta. Consulte as fontes oficiais ao preparar uma nova versão; requisitos da loja podem mudar.
+
+### Identidade a partir da 0.5.0
+
+O identificador Gecko passa a ser `chat-no-whatsapp@oyogi`. Ele é diferente do `chatveil@oyogi` usado até a 0.4, portanto a 0.5 constitui outra identidade de complemento no Firefox. Desative ou remova a instalação antiga e configure as preferências na nova; não há migração automática entre IDs. Use o novo identificador na primeira submissão desta identidade à Mozilla e mantenha-o nas próximas versões. O ícone da extensão é original, com seu master em `docs/artwork/extension-icon-master.png` e cinco tamanhos PNG no pacote.
 
 ## Rascunho de listagem
 
@@ -45,15 +49,15 @@ ChatNoWhatsapp muda a apresentação de chatgpt.com para um layout baseado na re
 
 O visual usa tons escuros, uma barra lateral de conversas com atalhos funcionais, o fundo da referência do WhatsApp e um campo de mensagem compacto. A lista, os filtros de categoria e os atalhos correspondem ao conteúdo e às ações disponíveis no ChatGPT.
 
-As conversas recebem imagens decorativas geradas para o projeto; são personagens fictícios, animais, paisagens e objetos, com a mesma imagem na lista e no cabeçalho. Os horários usam dados do site quando disponíveis ou a primeira exibição local na sessão. O texto de ajuda informa essa origem: o horário observado não comprova a data real de envio ou de atualização.
+As conversas recebem avatares decorativos locais, com a mesma imagem na lista e no cabeçalho e atribuição que evita repetições. As fotos do atlas são personagens fictícios, animais, paisagens e objetos gerados para o projeto. Os horários usam somente metadados originais já disponíveis no ChatGPT; datas de conversas podem vir dos dados incorporados à página. Horários sem informação original ficam ocultos.
 
 O seletor de 24 emojis preserva o editor, o cursor e a função de desfazer. O clipe aciona o anexo nativo, e os atalhos de voz/vídeo aparecem apenas quando a página oferece as ações correspondentes.
 
-Novas instalações começam no tema escuro. Você também pode escolher cores claras ou do sistema, ajustar o nome exibido para o assistente e filtrar as conversas já carregadas na lateral. Enquanto o tema está ativo, a barra lateral e o título da aba exibem WhatsApp, com o favicon correspondente. Essa mudança é automática, sem configuração separada de título, disfarce ou densidade. Atualizações preservam as preferências compatíveis salvas.
+Novas instalações começam no tema escuro. Você também pode escolher cores claras ou do sistema, ajustar o nome exibido para o assistente e filtrar as conversas já carregadas na lateral. Enquanto o tema está ativo, a barra lateral e o título da aba exibem WhatsApp, com o favicon correspondente. Essa mudança é automática, sem configuração separada de título, disfarce ou densidade.
 
 Você pode restaurar a aparência e a identificação originais da aba pelo popup ou por Alt + Shift + W. Também pode exibir os controles nativos do ChatGPT quando precisar deles.
 
-A extensão salva apenas preferências locais. Não tem servidor, publicidade, telemetria ou transmissão de conversas. Avatares, fundo e favicon são carregados do pacote, sem conexão com serviços de imagens ou WhatsApp durante o uso. A associação das imagens e os horários observados ficam somente na memória da página, sem um histórico persistente. O acesso a chatgpt.com é necessário para aplicar o tema; a permissão de armazenamento serve para guardar suas escolhas. O próprio ChatGPT continua processando mensagens conforme suas políticas normais.
+A extensão salva apenas preferências locais. Não tem servidor, publicidade, telemetria ou transmissão de conversas. Avatares, fundo e favicon usam recursos locais, sem conexão com serviços de imagens ou WhatsApp durante o uso. A associação das imagens e a consulta dos horários nativos ficam somente na memória da página, sem um histórico persistente. O acesso a chatgpt.com é necessário para aplicar o tema; a permissão de armazenamento serve para guardar suas escolhas. O próprio ChatGPT continua processando mensagens conforme suas políticas normais.
 
 Requer Firefox Desktop 140 ou posterior. A busca lateral se limita às conversas que o site já carregou. Mudanças na interface do ChatGPT podem exigir atualizações da extensão. O disfarce é visual: a URL continua sendo chatgpt.com e não há integração com WhatsApp nem criptografia de ponta a ponta acrescentada pela extensão.
 
@@ -71,15 +75,15 @@ ChatNoWhatsapp changes the presentation of chatgpt.com to a conversation layout 
 
 The design uses dark colors, a conversation sidebar with functional shortcuts, wallpaper from the WhatsApp reference and a compact composer. The list, category filters and shortcuts reflect content and actions available in ChatGPT.
 
-Conversations receive decorative pictures generated for this project: fictional people, pets, landscapes and objects, with matching list and header images. Times come from site metadata where available or from the item's first local appearance in the session. Tooltips identify that source: an observed time does not establish the actual sending or last-update time.
+Conversations receive local decorative avatars, with matching list/header images and assignment that avoids repetition. The photo atlas contains fictional people, pets, landscapes and objects generated for this project. Times only use original metadata already available in ChatGPT; conversation dates may come from data embedded in the page. Missing original times stay hidden.
 
 The 24-symbol emoji picker preserves the native editor, caret and undo behavior. The clip invokes native attachment controls, and voice/video shortcuts appear only when matching actions are available on the page.
 
-New installations start with the dark theme. You can also choose light or system colors, change the assistant's display name and filter conversations already loaded in the sidebar. While the theme is enabled, the sidebar and tab title display WhatsApp, with the corresponding favicon. This happens automatically, with no separate title, disguise or density setting. Updates retain compatible saved preferences.
+New installations start with the dark theme. You can also choose light or system colors, change the assistant's display name and filter conversations already loaded in the sidebar. While the theme is enabled, the sidebar and tab title display WhatsApp, with the corresponding favicon. This happens automatically, with no separate title, disguise or density setting.
 
 Restore the original appearance and tab identity through the popup or Alt + Shift + W. You can also show native ChatGPT controls whenever you need them.
 
-The extension only saves local preferences. It has no server, advertising, telemetry or conversation transmission. Avatars, wallpaper and favicon load from the package without contacting image services or WhatsApp during use. Image assignments and observed times stay in page memory without a persistent history. Access to chatgpt.com is needed to apply the theme; storage permission saves your choices. ChatGPT itself continues processing messages under its normal policies.
+The extension only saves local preferences. It has no server, advertising, telemetry or conversation transmission. Avatars, wallpaper and favicon use local resources without contacting image services or WhatsApp during use. Image assignments and native timestamp lookups stay in page memory without a persistent history. Access to chatgpt.com is needed to apply the theme; storage permission saves your choices. ChatGPT itself continues processing messages under its normal policies.
 
 Requires Firefox Desktop 140 or later. Sidebar filtering is limited to conversations already loaded by the site. ChatGPT interface changes may require extension updates. The disguise is visual: the URL remains chatgpt.com, there is no WhatsApp integration, and the extension does not add end-to-end encryption.
 
@@ -97,11 +101,11 @@ ChatNoWhatsapp is independent and is not affiliated with, sponsored by or endors
 
 The extension is a local presentation layer for ChatGPT. It has no service integration with WhatsApp. It uses the existing page DOM and native composer rather than intercepting network requests or calling an undocumented API. It never supplies login credentials or extracts authentication tokens.
 
-Version 0.4.0 retains the adapters for the supplied ChatGPT Work conversation structure, including `data-user-message-bubble` and `data-chatgpt-assistant-response` containers. It also recognizes the activity container immediately following `data-chatgpt-agent-turn-start`, keeping native progress actions intact. Extension identity and preference storage remain stable for upgrades. Navigation and filters act on real site elements; no extra conversations or unread activity are invented. Sidebar dimensions follow the supplied reference in CSS pixels; screenshots must account for browser zoom and display scaling.
+Version 0.5.0 retains the adapters for the supplied ChatGPT Work conversation structure, including `data-user-message-bubble` and `data-chatgpt-assistant-response` containers. It also recognizes the activity container immediately following `data-chatgpt-agent-turn-start`, keeping native progress actions intact. Its new Gecko identity is `chat-no-whatsapp@oyogi`; it does not update the previous `chatveil@oyogi` identity in place or migrate that add-on's storage. Navigation and filters act on real site elements; no extra conversations or unread activity are invented. Sidebar dimensions follow the supplied reference in CSS pixels; screenshots must account for browser zoom and display scaling.
 
-The bundled `assets/chat-avatars.png` is an original generated 4×4 atlas of eight fictional adults, two pets and six nature/object pictures. It supplies decorative avatars, with stable per-conversation assignment and a matching header. These pictures do not identify the owners of ChatGPT conversations or import personal contacts.
+The bundled `assets/chat-avatars.png` is an original generated 4×4 atlas of eight fictional adults, two pets and six nature/object pictures. Avatar assignment avoids repeating available pictures across conversations, keeps associations in memory and matches the selected conversation's header. These pictures do not identify the owners of ChatGPT conversations or import personal contacts. The extension's own toolbar/popup icon is also original and is separate from the themed page's WhatsApp favicon.
 
-Displayed times use semantic timestamp elements/attributes from the page when available. Otherwise, they show a fixed local first-display time for the current session. Each time's tooltip and accessible description identify the source; fallback values are not asserted to be historical sending times. Conversation keys and observed dates remain in memory and are never persisted or transmitted.
+Displayed times only use original native values. A local decoder can read inert React Router hydration data already embedded in the page to obtain conversation creation/update times, as well as semantic DOM timestamps. The decoder does not execute page data, use undocumented APIs or make network requests. Original per-message times are not present in every page state; missing times stay hidden. Conversation keys and dates remain in memory and are never persisted or transmitted. No first-display or current-clock replacement is generated.
 
 The 24-symbol emoji picker inserts into the existing native editor while preserving its caret and undo behavior. The clip delegates to the native attachment control. Phone/video shortcuts only appear when matching native page actions exist, and activate those controls; the extension adds no telephony or WhatsApp integration.
 
@@ -109,7 +113,7 @@ The extension popup is named ChatNoWhatsapp. While enabled, the theme automatica
 
 WhatsApp wallpaper and favicon from public URLs referenced in the supplied materials are bundled locally. They are third-party assets excluded from the project's MIT license. This draft does not establish redistribution permission or brand approval. Resolve those assets and naming before submission; update these notes to describe the actual submitted package.
 
-All shipped JavaScript and CSS are readable files under `extension/`. There is no transpilation, minification, remote code or runtime dependency. Packaging copies the extension files into an archive with `manifest.json` at its root. `scripts/package.py` is the deterministic packaging entry point; run `python3 scripts/package.py` from the repository root, or `npm run build`. Python 3.10+ is the recommended packaging environment. The development toolchain uses Node.js 22+ and npm; `npm ci` installs the pinned development dependencies.
+All shipped JavaScript and CSS are readable files under `extension/`. Content scripts load in this order: `shared.js`, `icons.js`, `metadata.js`, `content.js`. There is no transpilation, minification, remote code or runtime dependency. Packaging copies the extension files into an archive with `manifest.json` at its root. `scripts/package.py` is the deterministic packaging entry point; run `python3 scripts/package.py` from the repository root, or `npm run build`. Python 3.10+ is the recommended packaging environment. The development toolchain uses Node.js 22+ and npm; `npm ci` installs the pinned development dependencies.
 
 `storage` holds the four appearance preferences only. Avatar associations and timestamps do not create a persistent page or conversation history. All graphics load locally from the package. The content script is restricted to `https://chatgpt.com/*`. `required: ["none"]` declares that the extension does not transmit user data. ChatGPT's own page continues its normal network activity.
 
@@ -122,7 +126,7 @@ Suggested functional checks:
 5. Toggle the theme with the popup and Alt + Shift + W. Check multiple ChatGPT tabs and restoration of the original page, title and favicon.
 6. Use the sidebar search, category filters and navigation shortcuts. They should act on available site content and actions; no server history search is performed by the extension.
 7. Show native controls and inspect menus. Check a narrow window and keyboard navigation.
-8. Confirm that the selected conversation's decorative image matches its sidebar image. Inspect both a native timestamp and a fallback first-display time, including their tooltips and accessible descriptions. Confirm that no conversation/date history is written to storage.
+8. Confirm that conversations receive distinct decorative avatars and that the selected conversation's image matches its sidebar image. Inspect a timestamp sourced from native metadata and a message without an original time; the latter must have no generated timestamp. Confirm that no conversation/date history is written to storage.
 9. Insert an emoji at a selected caret position, undo it, and verify ordinary typing and sending. Test the native attachment control. Voice/video shortcuts must only be present where matching native controls exist.
 10. During Work activity streaming, inspect the background and bubble layout while using the existing progress controls. Verify that growing activity content remains usable.
 
@@ -145,9 +149,9 @@ O build produz:
 
 | Arquivo | Uso |
 | --- | --- |
-| `dist/chat-no-whatsapp-0.4.0.zip` | Pacote instalável para testes; submissão após resolver os requisitos deste guia. |
-| `dist/chat-no-whatsapp-0.4.0.xpi` | Mesmo pacote com a extensão de arquivo do Firefox; ainda não assinado. |
-| `dist/chat-no-whatsapp-source-0.4.0.zip` | Fontes rastreadas no Git, testes, lockfile e instruções para revisão ou desenvolvimento; não instalar. |
+| `dist/chat-no-whatsapp-0.5.0.zip` | Pacote instalável para testes; submissão após resolver os requisitos deste guia. |
+| `dist/chat-no-whatsapp-0.5.0.xpi` | Mesmo pacote com a extensão de arquivo do Firefox; ainda não assinado. |
+| `dist/chat-no-whatsapp-source-0.5.0.zip` | Fontes rastreadas no Git, testes, lockfile e instruções para revisão ou desenvolvimento; não instalar. |
 
 O ZIP de instalação deve conter `manifest.json` diretamente na raiz, sem uma pasta extra envolvendo a extensão. Não inclua `.git`, `node_modules`, caches, relatórios pessoais, fixtures, HTMLs fornecidos pelo usuário ou segredos no pacote instalado.
 
@@ -156,13 +160,13 @@ O ZIP de instalação deve conter `manifest.json` diretamente na raiz, sem uma p
 Marque somente itens verificados na versão que será enviada.
 
 - [ ] Versão consistente no manifesto, package metadata, changelog e nomes dos arquivos.
-- [ ] Identificador Gecko estável; nunca trocá-lo em uma atualização do mesmo complemento.
+- [ ] Identificador `chat-no-whatsapp@oyogi` consistente; migração de identidade na 0.5 documentada e novo ID mantido nas versões seguintes.
 - [ ] `npm run check` e testes de navegador executados; resultados registrados.
 - [ ] [Matriz manual](TESTING.md) concluída em Firefox com sessão real de teste, incluindo streaming e recursos autenticados disponíveis.
 - [ ] Desativação/restauração, recarga, navegação e atalho verificados.
 - [ ] Atalhos e filtros correspondem a ações e categorias reais; menus e dropdowns nativos continuam acessíveis.
 - [ ] Avatares são decorativos e carregados localmente; imagem da conversa e cabeçalho correspondem.
-- [ ] Horários indicam corretamente sua origem; fallback fixo da sessão não é apresentado como hora histórica nem persistido.
+- [ ] Horários correspondem a metadados nativos; valores ausentes ficam ocultos e a consulta não persiste histórico.
 - [ ] Emojis, cursor, desfazer, anexos e atalhos condicionais de voz/vídeo verificados no editor nativo.
 - [ ] Atividades do Work em streaming preservam progresso e ações nativas.
 - [ ] Pacote inspecionado: sem conteúdo privado, código remoto ou permissões extras.

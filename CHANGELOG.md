@@ -2,6 +2,26 @@
 
 Notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.5.0 — 2026-12-06
+
+Private development release; packages remain unsigned and no AMO submission is claimed.
+
+### Changed
+
+- Changed the Firefox extension ID to `chat-no-whatsapp@oyogi` as requested. Firefox treats it as a separate add-on; existing installations must be disabled or removed, and preferences do not migrate automatically.
+- Added an original two-bubble extension icon, with transparent PNGs at 16, 32, 48, 96 and 128 pixels and a matching popup image. The themed page keeps its WhatsApp favicon.
+- Replaced first-display fallback times with original native metadata. Conversation dates may come from inert React Router data already embedded in the page; missing message times stay hidden.
+- Assigned decorative avatars without repeating available pictures across conversations, keeping the selected conversation and header consistent.
+- The header uses the selected conversation's title and picture by default; a custom contact name still takes precedence.
+- Added separate app and conversation menus that invoke existing native actions, plus search within already loaded conversation messages.
+- Simplified both READMEs and moved development details to the contributor guide.
+
+### Privacy and compatibility
+
+- Native metadata lookup and avatar associations remain in memory only, with no page-data transmission, additional network calls or persistent history.
+- The new extension identity does not update the older `chatveil@oyogi` installation in place.
+- Synthetic tests and local snapshot replays remain separate from live authenticated-session acceptance.
+
 ## 0.4.0 — 2026-12-06
 
 Private development release; packages remain unsigned and no AMO submission is claimed.

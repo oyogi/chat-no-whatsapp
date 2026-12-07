@@ -13,6 +13,28 @@ Thanks for helping maintain ChatNoWhatsapp. The [GitHub repository](https://gith
 
 Install the browser test binaries with `npx playwright install chromium firefox`. Tests use synthetic fixtures; live ChatGPT remains a separate acceptance check.
 
+With repository access, start with:
+
+```bash
+git clone https://github.com/oyogi/chat-no-whatsapp.git
+cd chat-no-whatsapp
+npm ci
+npm run check
+npm run build
+```
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Unit, configuration and static source checks. |
+| `npm run lint` | Mozilla `web-ext` validation. |
+| `npm run check` | Local tests and lint. |
+| `npm run test:browser` | Synthetic fixtures in Playwright Chromium and Firefox. |
+| `npm run build` | Deterministic ZIP/XPI packaging with Python. |
+| `npm run package:source` | Archive Git-tracked sources for review; run from a Git checkout. |
+| `npm start` | Run a temporary Firefox installation through `web-ext`. |
+
+Package filenames in `dist/` follow the manifest version. ZIP and XPI contain the same unsigned extension. The separate source ZIP is for review and development, not installation. The build does not minify code or regenerate graphics.
+
 ## Commit messages
 
 Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
@@ -44,8 +66,12 @@ Never commit private platform exports, raw reference HTML, real conversations, n
 
 Only include third-party appearance assets that are explicitly identified in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), with their source, provenance and applicable terms or unresolved redistribution rights recorded. Keep those assets outside the scope of the project's MIT license. This is not permission to copy arbitrary platform artwork, source code or exports. A public asset URL alone does not establish a license. Public distribution requires resolving the asset and branding rights described in [docs/AMO.md](docs/AMO.md).
 
+The extension's original generated icon master is `docs/artwork/extension-icon-master.png`. The packaged transparent PNGs at 16, 32, 48, 96 and 128 pixels are resized exports of that master. Its design is separate from the WhatsApp favicon used on the themed page. The existing photo atlas is also an original generated project asset; keep reference contacts and private photos out of the repository.
+
 ## Release changes
 
 Update the version consistently, document user-facing changes in [CHANGELOG.md](CHANGELOG.md), and follow [docs/AMO.md](docs/AMO.md). A clean test or lint run is not Mozilla approval. Never describe an unsigned package as permanently installable in Firefox Release.
+
+Version 0.5.0 changes the Gecko ID to `chat-no-whatsapp@oyogi`. Firefox treats it as a separate add-on from the earlier `chatveil@oyogi` identity, so existing installations must be disabled/removed and preferences configured again. Keep the new ID stable for subsequent releases; no cross-ID preference migration is implemented.
 
 Original code contributions are provided under the project's [MIT license](LICENSE). Documented third-party assets retain their own rights and license exclusions.
