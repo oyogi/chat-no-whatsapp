@@ -2424,7 +2424,11 @@ test('header voice action delegates once to the native control and Send to Stop 
 
 
 test('SPA navigation preserves the theme while main disappears and displays exact history times', async ({page}) => {
-  await loadFixture(page, 'work-thread');
+  // Only this synthetic test needs read-only same-origin history requests.
+  // All other fixture cases retain the strict connect-src 'none' policy.
+  const html = fs.readFileSync(path.join(__dirname, 'fixtures/work-thread.html'), 'utf8')
+    .replace("connect-src 'none'", "connect-src 'self'");
+  await loadFixture(page, 'work-thread', {html});
   const first = 'b9d33108-c090-4317-a901-ac7bb40ad09a';
   const second = 'd43355e1-5bd2-40bf-a022-17cf909d1c6f';
   const fetches = [];
