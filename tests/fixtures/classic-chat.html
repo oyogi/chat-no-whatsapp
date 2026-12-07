@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Weekend project – ChatGPT</title><link rel="icon" href="/fixture-icon.png" type="image/png" sizes="32x32">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #202123; background: #fff; }
+button, textarea, input { font: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+#app { display: flex; height: 100vh; min-width: 0; }
+.native-sidebar { flex: 0 0 286px; min-width: 0; background: #f7f7f7; }
+#history { height: 100%; display: flex; flex-direction: column; padding: 12px; }
+#history ol { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex: 1; }
+#history li { padding: 14px 10px; border-radius: 8px; }
+#history li:hover { background: #ededed; }
+#history li a { display: block; text-decoration: none; }
+#history .native-sidebar-actions { display: flex; gap: 8px; padding: 12px 0; }
+main { display: flex; flex: 1; flex-direction: column; min-width: 0; position: relative; }
+#page-header { display: flex; flex-shrink: 0; height: 56px; align-items: center; justify-content: space-between; padding: 12px 24px; border-bottom: 1px solid #ddd; }
+#transcript { flex: 1; min-height: 0; overflow: auto; padding: 12px 20px 32px; }
+article { padding: 14px 24px; max-width: 100%; }
+[data-message-author-role] { min-width: 0; }
+[data-message-author-role="user"] { max-width: 82%; margin-left: auto; padding: 10px 16px; background: #eee; border-radius: 16px; }
+p { margin: 0 0 12px; }
+pre { padding: 16px; max-width: 100%; overflow: auto; background: #151515; color: white; border-radius: 8px; }
+table { border-collapse: collapse; }
+th, td { padding: 10px; border: 1px solid #ddd; text-align: left; white-space: nowrap; }
+.native-actions { display: flex; gap: 6px; padding-top: 6px; }
+button { padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; background: #fff; color: #202123; }
+#composer-area { flex: 0 0 auto; padding: 12px 24px 18px; }
+#native-composer { display: flex; align-items: flex-end; gap: 10px; padding: 12px; border: 1px solid #ddd; border-radius: 20px; }
+#prompt-textarea { flex: 1; min-width: 0; min-height: 44px; padding: 8px; background: transparent; outline: none; }
+#prompt-textarea:empty::before { content: "Message ChatGPT"; color: #777; }
+@media (max-width: 768px) { .native-sidebar { display: none; } #transcript { padding: 8px; } #composer-area { padding: 10px; } article { padding: 12px; } }
+</style></head><body>
+<!-- Original synthetic fixture for classic-layout compatibility tests.
+     It is not a copied ChatGPT page and contains no real conversations. -->
+<div id="app">
+<aside class="native-sidebar" aria-label="History"><nav id="history" aria-label="Conversation history"><div class="native-sidebar-actions"><a href="/">New chat</a><button type="button" aria-label="Native search">Search</button></div>
+<ol><li data-sidebar-item><a href="/c/weekend" aria-current="page">Weekend project</a></li><li data-sidebar-item><a href="/c/algorithms">Algorithms notes</a></li><li data-sidebar-item><a href="/c/recipes">Receitas com café</a></li></ol><button type="button" aria-label="Account settings">Demo account</button></nav></aside>
+<main id="native-main"><header id="page-header"><button type="button" id="model-picker">ChatGPT model</button><button type="button" aria-label="Share chat">Share</button></header>
+<div id="transcript" aria-label="Messages">
+<article data-testid="conversation-turn-1" data-turn="user"><div data-message-author-role="user"><p>Can we build a small project this weekend?</p></div></article>
+<article data-testid="conversation-turn-2" data-turn="assistant"><div data-message-author-role="assistant"><p>Absolutely. A small reading tracker would be a good fit. We can keep the first version focused on three things:</p><ul><li>Add a book.</li><li>Record your progress.</li><li>See what you have finished.</li></ul></div><div class="native-actions"><button type="button" aria-label="Copy response">Copy</button><button type="button" aria-label="Try again">Retry</button></div></article>
+<article data-testid="conversation-turn-3" data-turn="user"><div data-message-author-role="user"><p>Show me a short example and a comparison.</p></div></article>
+<article data-testid="conversation-turn-4" data-turn="assistant"><div data-message-author-role="assistant"><p>Start with a simple data structure. The long line below checks that code can scroll without stretching the page.</p><pre><code>const book = { title: "The Weekend Reader", pages: 240, completed: false };
+console.log("This intentionally long synthetic line remains horizontally scrollable: alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega alpha beta gamma delta epsilon zeta");
+</code></pre><table><thead><tr><th>Approach</th><th>Local storage</th><th>Database with synchronization</th><th>Useful first milestone</th></tr></thead><tbody><tr><td>Small first version</td><td>Fast and straightforward</td><td>Optional in a later version</td><td>Add, edit, and finish a book</td></tr></tbody></table><p>You can add synchronization after the local version works.</p></div><div class="native-actions"><button type="button" aria-label="Copy response">Copy</button></div></article>
+</div>
+<div id="composer-area"><form id="native-composer"><button type="button" id="native-attach" aria-label="Add files">+</button><input type="file" hidden><div id="prompt-textarea" contenteditable="true" role="textbox" aria-label="Message ChatGPT" aria-multiline="true"></div><button type="submit" data-testid="send-button" aria-label="Send message">Send</button></form></div>
+</main></div>
+<script>
+window.fixture = { sends: 0, lastMessage: "", copies: 0 };
+window.fixture.editor = document.getElementById('prompt-textarea');
+window.fixture.form = document.getElementById('native-composer');
+window.fixture.form.addEventListener('submit', event => {
+  event.preventDefault();
+  window.fixture.sends += 1;
+  window.fixture.lastMessage = window.fixture.editor.textContent.trim();
+});
+for (const button of document.querySelectorAll('[aria-label="Copy response"]')) {
+  button.addEventListener('click', () => { window.fixture.copies += 1; });
+}
+</script>
+</body></html>

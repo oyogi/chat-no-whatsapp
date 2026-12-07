@@ -1,0 +1,283 @@
+"""Smoke-test an unmodified ChatVeil XPI in a disposable real Firefox profile.
+
+All https://chatgpt.com responses are synthetic fixtures intercepted by
+WebDriver BiDi. This does not sign in or test the live ChatGPT application.
+
+Install tests/requirements-firefox.txt, build the package, and run:
+python3 tests/firefox-smoke.py --firefox /path/to/firefox --geckodriver /path/to/geckodriver
+"""
+from pathlib import Path
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import zipfile
+from urllib.parse import urlsplit
+
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
+from selenium.webdriver.firefox.options import Options
+from selenium.webdriver.firefox.service import Service
+from selenium.webdriver.support.ui import Select, WebDriverWait
+
+
+REPO = Path(__file__).resolve().parents[1]
+source_manifest = json.loads((REPO / "extension/manifest.json").read_text(encoding="utf-8"))
+parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+parser.add_argument("--firefox", default="firefox", help="Firefox executable path or command on PATH (default: firefox)")
+parser.add_argument("--geckodriver", default="geckodriver", help="Geckodriver executable path or command on PATH (default: geckodriver)")
+parser.add_argument("--package", type=Path, default=REPO / "dist" / f"chatveil-{source_manifest['version']}.xpi", help="Unmodified XPI to install (default: dist package matching extension/manifest.json)")
+parser.add_argument("--output", type=Path, default=REPO / "test-results/firefox-smoke", help="Directory for JSON results, logs and screenshots")
+args = parser.parse_args()
+
+
+def executable(value):
+    resolved = shutil.which(value)
+    if resolved is None:
+        parser.error(f"Executable not found or not executable: {value}")
+    return str(Path(resolved).resolve())
+
+
+FIREFOX = executable(args.firefox)
+GECKODRIVER = executable(args.geckodriver)
+PACKAGE = args.package.resolve()
+if not PACKAGE.is_file():
+    parser.error(f"Package not found: {PACKAGE}. Run npm run build first.")
+OUTPUT = args.output.resolve()
+OUTPUT.mkdir(parents=True, exist_ok=True)
+with zipfile.ZipFile(PACKAGE) as archive:
+    manifest = json.loads(archive.read("manifest.json"))
+expected_id = manifest["browser_specific_settings"]["gecko"]["id"]
+classic = (REPO / "tests/fixtures/classic-chat.html").read_text(encoding="utf-8")
+work = (REPO / "tests/fixtures/work-home.html").read_text(encoding="utf-8")
+checks = []
+served = []
+blocked = []
+
+
+def passed(name, details=None):
+    entry = {"check": name, "passed": True}
+    if details is not None:
+        entry["details"] = details
+    checks.append(entry)
+    print(json.dumps(entry, ensure_ascii=False), flush=True)
+
+
+options = Options()
+options.binary_location = FIREFOX
+options.add_argument("-headless")
+options.enable_bidi = True
+options.accept_insecure_certs = False
+# Official geckodriver flag required by current Firefox for extension-page
+# automation. It applies only to this newly created test profile/driver.
+service = Service(
+    GECKODRIVER,
+    service_args=["--allow-system-access"],
+    log_output=str(OUTPUT / "geckodriver.log"),
+)
+driver = webdriver.Firefox(service=service, options=options)
+wait = WebDriverWait(driver, 15, poll_frequency=0.1)
+report = {
+    "package": str(PACKAGE),
+    "package_sha256": hashlib.sha256(PACKAGE.read_bytes()).hexdigest(),
+    "manifest_modified": False,
+    "browser": driver.capabilities.get("browserName"),
+    "browser_version": driver.capabilities.get("browserVersion"),
+    "scope": "Unmodified packaged extension in a disposable Firefox profile; synthetic responses via BiDi, no live ChatGPT account.",
+    "checks": checks,
+}
+
+
+def fixture_response(request):
+    url = urlsplit(request.url)
+    if url.scheme != "https" or url.hostname != "chatgpt.com":
+        blocked.append(request.url)
+        request.fail()
+        return
+    served.append(request.url)
+    if url.path in ("/fixture-icon.png", "/favicon.ico"):
+        request.provide_response(status=204, body="")
+    elif url.path in ("/", "/auth/login"):
+        html = work if url.query == "fixture=work" else classic
+        request.provide_response(
+            status=200,
+            headers={"content-type": "text/html; charset=utf-8"},
+            body=html,
+        )
+    else:
+        request.provide_response(status=404, headers={"content-type": "text/plain"}, body="Fixture route not found")
+
+
+def evaluate(script, *args):
+    return driver.execute_script(script, *args)
+
+
+def storage():
+    return driver.execute_async_script(
+        "const done=arguments[arguments.length-1];"
+        "browser.storage.local.get('chatveilSettings').then(done, error => done({error:String(error)}));"
+    ).get("chatveilSettings", {})
+
+
+def wait_setting(key, value):
+    wait.until(lambda _driver: storage().get(key) == value)
+
+
+def replace_input(element_id, value):
+    item = driver.find_element(By.ID, element_id)
+    item.click()
+    item.send_keys(Keys.CONTROL, "a", Keys.NULL)
+    item.send_keys(value)
+
+
+def tab(handle):
+    driver.switch_to.window(handle)
+
+
+try:
+    driver.set_window_size(1440, 1000)
+    extension = driver.install_web_extension(str(PACKAGE), permanent=False)
+    assert extension.id == expected_id
+    passed("temporary installation of actual XPI", {"id": extension.id, "version": manifest["version"]})
+
+    # Control all HTTP(S) requests visible to BiDi in these test browsing
+    # contexts. Unexpected origins are failed, never fetched from the network.
+    driver.network.add_request_handler(["http://**", "https://**"], fixture_response)
+    driver.get("https://chatgpt.com/")
+    page_tab = driver.current_window_handle
+    wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-active")') == "true")
+    assert evaluate("return window.fixture.editor === document.querySelector('#prompt-textarea')")
+    assert evaluate("return document.querySelectorAll('[data-cv-message]').length") == 4
+    driver.find_element(By.ID, "prompt-textarea").send_keys("A synthetic draft to preserve")
+    passed("real content script and CSS on intercepted ChatGPT host")
+    driver.save_screenshot(str(OUTPUT / "firefox-classic-light.png"))
+
+    search = driver.find_element(By.CSS_SELECTOR, ".cv-search")
+    search.send_keys("cafe")
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('[data-cv-filtered]').length") == 2)
+    search.clear()
+    # Selenium clear() does not consistently emit the input event for search.
+    search.send_keys("x")
+    search.send_keys("\ue003")
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('[data-cv-filtered]').length") == 0)
+    passed("local accent-insensitive sidebar filtering")
+
+    profile = Path(driver.capabilities["moz:profile"])
+
+    def read_uuid(_driver):
+        prefs = (profile / "prefs.js").read_text(encoding="utf-8")
+        match = re.search(r'user_pref\("extensions.webextensions.uuids", (".*")\);', prefs)
+        return json.loads(json.loads(match[1])).get(extension.id) if match else None
+
+    extension_uuid = wait.until(read_uuid)
+    popup_url = f"moz-extension://{extension_uuid}/popup/popup.html"
+    driver.switch_to.new_window("tab")
+    popup_tab = driver.current_window_handle
+    driver.get(popup_url)
+    wait.until(lambda _driver: driver.find_element(By.ID, "settings").get_attribute("disabled") is None)
+    assert evaluate("return browser.runtime.id") == extension.id
+    assert evaluate("return browser.runtime.getManifest().version") == manifest["version"]
+    passed("popup runs with real browser APIs", {"runtime_id": extension.id})
+    driver.save_screenshot(str(OUTPUT / "firefox-popup.png"))
+
+    Select(driver.find_element(By.ID, "colorScheme")).select_by_value("dark")
+    wait_setting("colorScheme", "dark")
+    Select(driver.find_element(By.ID, "density")).select_by_value("compact")
+    wait_setting("density", "compact")
+    replace_input("contactName", "Demo <script>")
+    wait_setting("contactName", "Demo <script>")
+    driver.refresh()
+    wait.until(lambda _driver: driver.find_element(By.ID, "contactName").get_attribute("value") == "Demo <script>")
+    passed("real local storage writes survive popup reload")
+
+    tab(page_tab)
+    wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-theme")') == "dark")
+    assert evaluate('return document.documentElement.getAttribute("data-cv-density")') == "compact"
+    assert driver.find_element(By.CSS_SELECTOR, ".cv-contact-name").text == "Demo <script>"
+    assert evaluate('return document.querySelector(".cv-contact-name script")') is None
+    passed("storage changes reach existing content tab and user label remains text")
+    driver.save_screenshot(str(OUTPUT / "firefox-classic-dark.png"))
+
+    native_title = driver.title
+    native_icon = evaluate('return document.querySelector("link[rel=icon]").getAttribute("href")')
+    tab(popup_tab)
+    driver.find_element(By.CSS_SELECTOR, 'label[for="disguiseTab"]').click()
+    wait_setting("disguiseTab", True)
+    replace_input("tabTitle", "Team messages")
+    wait_setting("tabTitle", "Team messages")
+    tab(page_tab)
+    wait.until(lambda _driver: driver.title == "Team messages")
+    assert evaluate('return document.querySelector("link[rel=icon]").href').startswith("moz-extension://")
+    passed("opt-in title and icon use extension asset")
+
+    tab(popup_tab)
+    driver.find_element(By.CSS_SELECTOR, 'label[for="enabled"]').click()
+    wait_setting("enabled", False)
+    tab(page_tab)
+    wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-active")') is None)
+    assert driver.title == native_title
+    assert evaluate('return document.querySelector("link[rel=icon]").getAttribute("href")') == native_icon
+    assert evaluate("return document.querySelectorAll('[data-cv-owned]').length") == 0
+    assert evaluate("return window.fixture.editor === document.querySelector('#prompt-textarea')")
+    assert driver.find_element(By.ID, "prompt-textarea").text == "A synthetic draft to preserve"
+    passed("disable fully restores title/icon/theme and preserves native draft/editor")
+
+    tab(popup_tab)
+    driver.find_element(By.ID, "reset").click()
+    wait_setting("enabled", True)
+    wait_setting("disguiseTab", False)
+    tab(page_tab)
+    wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-active")') == "true")
+    driver.find_element(By.CSS_SELECTOR, '[data-testid="send-button"]').click()
+    assert evaluate("return window.fixture.sends") == 1
+    assert evaluate("return window.fixture.lastMessage") == "A synthetic draft to preserve"
+    passed("reset re-enables theme and native synthetic submit fires exactly once")
+
+    evaluate("const a=document.createElement('article');a.setAttribute('data-testid','conversation-turn-5');const m=document.createElement('div');m.setAttribute('data-message-author-role','assistant');m.textContent='Synthetic streamed response';a.append(m);document.querySelector('#transcript').append(a);")
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('[data-cv-message]').length") == 5)
+    evaluate("document.querySelector('[data-testid=conversation-turn-5] [data-message-author-role]').append(' with more tokens');")
+    assert evaluate("return document.querySelectorAll('.cv-chat-header').length") == 1
+    assert "more tokens" in driver.find_element(By.CSS_SELECTOR, '[data-testid="conversation-turn-5"]').text
+    passed("new message decoration and synthetic streaming preserve a single header")
+
+    driver.get("https://chatgpt.com/?fixture=work")
+    wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-active")') == "true")
+    assert evaluate("return window.fixture.editor === document.querySelector('[data-composer-markdown]')")
+    assert evaluate("return document.querySelectorAll('.cv-chat-header').length") == 1
+    passed("work home fixture with real extension APIs")
+    driver.save_screenshot(str(OUTPUT / "firefox-work-home.png"))
+
+    driver.set_window_size(390, 844)
+    wait.until(lambda _driver: evaluate("return window.innerWidth") < 769)
+    # Headless Firefox can enforce a minimum outer window width. Record and
+    # assert the actual viewport rather than claiming the requested width.
+    narrow_viewport = evaluate("return {width: innerWidth, height: innerHeight}")
+    driver.find_element(By.CSS_SELECTOR, ".cv-sidebar-toggle").click()
+    wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-sidebar-open")') == "true")
+    assert evaluate("return document.querySelector('main').hasAttribute('inert')")
+    driver.find_element(By.CSS_SELECTOR, ".cv-sidebar-close").click()
+    wait.until(lambda _driver: not evaluate("return document.querySelector('main').hasAttribute('inert')"))
+    passed("narrow viewport sidebar opens and releases native main", narrow_viewport)
+    driver.save_screenshot(str(OUTPUT / "firefox-work-narrow.png"))
+
+    driver.get("https://chatgpt.com/auth/login")
+    assert evaluate('return document.documentElement.getAttribute("data-cv-active")') is None
+    assert evaluate("return document.querySelectorAll('[data-cv-owned]').length") == 0
+    passed("manifest excludes auth route even with a recognized synthetic DOM")
+
+    report["passed"] = True
+except Exception as error:
+    report["passed"] = False
+    report["failure"] = {"type": type(error).__name__, "message": str(error)}
+    try:
+        driver.save_screenshot(str(OUTPUT / "failure.png"))
+    except Exception:
+        pass
+    raise
+finally:
+    report["intercepted_requests"] = served
+    report["blocked_unexpected_requests"] = blocked
+    (OUTPUT / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    driver.quit()
