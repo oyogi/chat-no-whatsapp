@@ -264,6 +264,179 @@ test('SPA main replacement is themed once and leaves the native navigation intac
   expect(await page.evaluate(() => window.fixture.replacement.sends)).toBe(1);
 });
 
+for (const readyAttribute of ['contenteditable', 'data-composer-markdown', 'id', 'data-id']) {
+  test(`lifecycle: an editor becoming ready through ${readyAttribute} alone activates the theme`, async ({ page }) => {
+    await loadFixture(page, 'work-home', { unknown: true, beforeTheme: async page => {
+      await page.evaluate(attribute => {
+        const old = window.fixture.editor;
+        const editor = document.createElement(['id', 'data-id'].includes(attribute) ? 'textarea' : 'div');
+        editor.setAttribute('data-lifecycle-editor', '');
+        editor.setAttribute('role', 'textbox');
+        editor.setAttribute('aria-label', 'Native pending editor');
+        if (attribute === 'contenteditable') editor.setAttribute('data-composer-markdown', '');
+        if (attribute === 'data-composer-markdown') editor.contentEditable = 'true';
+        if (editor.tagName === 'TEXTAREA') editor.value = 'Native draft retained.';
+        else editor.textContent = 'Native draft retained.';
+        old.replaceWith(editor);
+        window.fixture.editor = editor;
+      }, readyAttribute);
+    }});
+    await expect(page.locator('html')).not.toHaveAttribute('data-cv-active', 'true');
+    await expect(page.locator('.cv-chat-header')).toHaveCount(0);
+
+    // No child insertion or unrelated mutation may rescue this transition.
+    await page.evaluate(attribute => {
+      const value = { contenteditable: 'true', 'data-composer-markdown': '', id: 'prompt-textarea', 'data-id': 'root' }[attribute];
+      window.fixture.editor.setAttribute(attribute, value);
+    }, readyAttribute);
+    const editor = page.locator('[data-lifecycle-editor]');
+    await expect(page.locator('html')).toHaveAttribute('data-cv-active', 'true');
+    await expect(editor).toHaveAttribute('data-cv-editor', '');
+    await expect(page.locator('.cv-chat-header')).toHaveCount(1);
+    expect(await editor.evaluate(node => node.value ?? node.textContent)).toBe('Native draft retained.');
+    expect(await page.evaluate(() => window.fixture.editor === document.querySelector('[data-lifecycle-editor]'))).toBe(true);
+    await page.evaluate(() => window.fixture.form.requestSubmit());
+    await expect.poll(() => page.evaluate(() => window.fixture.sends)).toBe(1);
+  });
+}
+
+test('lifecycle: a temporary gap while a recognized conversation remounts keeps its theme', async ({ page }) => {
+  await loadFixture(page, 'work-home');
+  const duringGap = await page.evaluate(async () => {
+    const main = document.querySelector('main');
+    const pending = document.createElement('div');
+    pending.setAttribute('role', 'status');
+    pending.textContent = 'Loading the next conversation';
+    main.replaceChildren(pending);
+    // Let the mutation debounce complete while the native page has no editor
+    // or message. A frame that becomes native here is the reported flicker.
+    await new Promise(resolve => setTimeout(resolve, 300));
+    return { active: document.documentElement.getAttribute('data-cv-active'), theme: document.documentElement.getAttribute('data-cv-theme') };
+  });
+  expect(duringGap).toEqual({ active: 'true', theme: 'light' });
+  await page.evaluate(() => {
+    const main = document.querySelector('main');
+    const form = document.createElement('form');
+    form.setAttribute('data-chatgpt-composer', '');
+    const editor = document.createElement('div');
+    editor.setAttribute('data-composer-markdown', '');
+    editor.setAttribute('role', 'textbox');
+    editor.contentEditable = 'true';
+    editor.textContent = 'New native draft';
+    form.append(editor);
+    main.replaceChildren(form);
+    window.__remountedEditor = editor;
+  });
+  await expect(page.locator('[data-cv-editor]')).toHaveText('New native draft');
+  await expect(page.locator('.cv-chat-header')).toHaveCount(1);
+  await expect(page.locator('.cv-sidebar-tools')).toHaveCount(1);
+  expect(await page.evaluate(() => window.__remountedEditor === document.querySelector('[data-cv-editor]'))).toBe(true);
+});
+
+test('lifecycle: native local Work routes stay themed while authentication routes remain native', async ({ page }) => {
+  await loadFixture(page, 'work-home');
+  const editor = page.locator('[data-composer-markdown]');
+  await editor.fill('Draft kept across native route changes.');
+  const localState = await page.evaluate(async () => {
+    history.pushState({}, '', '/local/fixture-task');
+    window.fixture.editor.setAttribute('data-testid', 'native-local-work-editor');
+    await new Promise(resolve => setTimeout(resolve, 300));
+    return document.documentElement.getAttribute('data-cv-active');
+  });
+  expect(localState).toBe('true');
+  await expect(page.locator('.cv-chat-header')).toHaveCount(1);
+
+  await page.evaluate(() => {
+    history.pushState({}, '', '/auth/login');
+    window.fixture.editor.setAttribute('data-testid', 'native-auth-editor');
+  });
+  await expect(page.locator('html')).not.toHaveAttribute('data-cv-active', 'true');
+  await expect(page.locator('[data-cv-owned]')).toHaveCount(0);
+  await expect(editor).toHaveText('Draft kept across native route changes.');
+
+  await page.evaluate(() => {
+    history.replaceState({}, '', '/local/fixture-task');
+    window.fixture.editor.setAttribute('data-testid', 'native-returning-work-editor');
+  });
+  await expect(page.locator('html')).toHaveAttribute('data-cv-active', 'true');
+  await expect(page.locator('.cv-chat-header')).toHaveCount(1);
+  await page.evaluate(() => window.fixture.form.requestSubmit());
+  expect(await page.evaluate(() => window.fixture.sends)).toBe(1);
+});
+
+test('lifecycle: replacing the native body reattaches the theme and observes subsequent updates', async ({ page }) => {
+  await loadFixture(page, 'work-home');
+  await page.evaluate(html => {
+    const parsed = new DOMParser().parseFromString(html, 'text/html');
+    for (const script of parsed.querySelectorAll('script')) script.remove();
+    const next = document.importNode(parsed.body, true);
+    const editor = next.querySelector('[data-composer-markdown]');
+    const form = editor.closest('form');
+    window.__newBody = { body: next, editor, form, sends: 0 };
+    form.addEventListener('submit', event => { event.preventDefault(); window.__newBody.sends += 1; });
+    document.body.replaceWith(next);
+  }, fs.readFileSync(path.join(__dirname, 'fixtures/work-home.html'), 'utf8'));
+  await expect(page.locator('[data-cv-main]')).toHaveCount(1);
+  await expect(page.locator('.cv-chat-header')).toHaveCount(1);
+  await expect(page.locator('.cv-sidebar-tools')).toHaveCount(1);
+  await expect(page.locator('[data-cv-editor]')).toBeVisible();
+  await page.evaluate(() => {
+    const message = document.createElement('div');
+    message.setAttribute('data-message-author-role', 'assistant');
+    message.setAttribute('data-lifecycle-response', '');
+    message.textContent = 'Native update after body replacement.';
+    document.querySelector('main').append(message);
+    window.__newBody.form.requestSubmit();
+  });
+  await expect(page.locator('[data-lifecycle-response]')).toHaveAttribute('data-cv-message', 'assistant');
+  await expect.poll(() => page.evaluate(() => window.__newBody.sends)).toBe(1);
+  expect(await page.evaluate(() => window.__newBody.body === document.body && window.__newBody.editor === document.querySelector('[data-cv-editor]'))).toBe(true);
+  await preferences(page, { enabled: false });
+  await expect(page.locator('[data-cv-owned]')).toHaveCount(0);
+  await expect(page.locator('[data-lifecycle-response]')).not.toHaveAttribute('data-cv-message', /.*/);
+  expect(await page.evaluate(() => window.__newBody.editor.isConnected)).toBe(true);
+});
+
+test('lifecycle: native removal of owned chrome and root markers repairs once and respects disable', async ({ page }) => {
+  await loadFixture(page, 'work-home');
+  const editor = page.locator('[data-cv-editor]');
+  await editor.fill('Keep this native draft and caret.');
+  await editor.focus();
+  await page.evaluate(() => {
+    window.__lifecycleEditor = document.querySelector('[data-cv-editor]');
+  });
+  // Repair each removal in isolation: a sidebar mutation must not accidentally
+  // rescue an otherwise ignored header or backdrop removal.
+  for (const selector of ['.cv-chat-header', '.cv-sidebar-tools', '.cv-backdrop']) {
+    await page.locator(selector).evaluate(node => node.remove());
+    await expect(page.locator(selector)).toHaveCount(1);
+  }
+  await page.evaluate(() => {
+    for (const name of ['data-cv-active', 'data-cv-theme', 'data-cv-controls']) document.documentElement.removeAttribute(name);
+  });
+  await expect(page.locator('html')).toHaveAttribute('data-cv-active', 'true');
+  await expect(page.locator('html')).toHaveAttribute('data-cv-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-cv-controls', 'false');
+  await expect(editor).toHaveText('Keep this native draft and caret.');
+  await expect(editor).toBeFocused();
+  const stable = await page.evaluate(async () => {
+    const header = document.querySelector('.cv-chat-header');
+    await new Promise(resolve => setTimeout(resolve, 300));
+    return header === document.querySelector('.cv-chat-header') && window.__lifecycleEditor === document.querySelector('[data-cv-editor]');
+  });
+  expect(stable, 'Repair must not keep recreating owned UI or native editors').toBe(true);
+
+  await preferences(page, { enabled: false });
+  await expect(page.locator('[data-cv-owned]')).toHaveCount(0);
+  await page.evaluate(async () => {
+    document.body.append(document.createElement('div'));
+    window.__lifecycleEditor.setAttribute('data-testid', 'native-editor-after-disable');
+    await new Promise(resolve => setTimeout(resolve, 300));
+  });
+  await expect(page.locator('html')).not.toHaveAttribute('data-cv-active', 'true');
+  await expect(page.locator('[data-cv-owned]')).toHaveCount(0);
+});
+
 test('enabled theme always masks the tab and restores the latest native SPA title and icon', async ({ page }) => {
   await loadFixture(page);
   expect(await page.evaluate(() => window.__nativeMetadata.title)).toBe('Weekend project – ChatGPT');
@@ -703,7 +876,7 @@ test('v0.6: reference wordmark, search surface and filter weight retain their me
   await expect(page.locator('.cv-search')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.05)');
 });
 
-test('v0.6: native processing drives typing while scheduled clocks stay below original times and clear of row actions', async ({ page }) => {
+test('v0.7: native processing uses static typing and scheduled clocks sit on the avatar', async ({ page }) => {
   await loadFixture(page, 'work-thread', { beforeTheme: async page => page.evaluate(() => {
     const alpha = document.querySelector('[data-sidebar-archive-chatgpt-id="fixture-alpha"]');
     const progressShell = document.createElement('span');
@@ -732,18 +905,28 @@ test('v0.6: native processing drives typing while scheduled clocks stay below or
   const headerTyping = page.locator('.cv-contact > span.cv-typing');
   await expect(typing).toBeVisible();
   await expect(typing.locator('.cv-typing-label')).toHaveText('typing…');
-  await expect(typing.locator('.cv-typing-dots > i')).toHaveCount(3);
+  await expect(typing.locator('.cv-typing-dots')).toBeHidden();
+  await expect(typing).toHaveCSS('font-weight', '600');
+  await expect(typing).toHaveCSS('animation-name', 'none');
   await expect(headerTyping).toBeVisible();
-  await expect(headerTyping.locator('.cv-typing-dots > i')).toHaveCount(3);
+  await expect(headerTyping.locator('.cv-typing-dots')).toBeHidden();
+  await expect(headerTyping).toHaveCSS('font-weight', '600');
+  await expect(headerTyping).toHaveCSS('animation-name', 'none');
   await expect(page.locator('#native-processing')).toBeHidden();
   await expect(beta.locator('.cv-typing')).toHaveCount(0);
+  await expect(page.locator('#native-schedule')).toBeHidden();
+  await expect(beta.locator('.cv-avatar-clock')).toBeVisible();
   await beta.hover();
   const clockGeometry = await beta.evaluate(row => {
-    const rect = node => { const r = node.getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}; };
-    return {clock:rect(row.querySelector('#native-schedule')),time:rect(row.querySelector('.cv-row-time')),menu:rect(row.querySelector('[data-cv-row-menu-control]'))};
+    const rect = node => { const r = node.getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}; };
+    return {clock:rect(row.querySelector('.cv-avatar-clock')),avatar:rect(row.querySelector('.cv-row-avatar')),time:rect(row.querySelector('.cv-row-time'))};
   });
-  expect(clockGeometry.time.bottom).toBeLessThanOrEqual(clockGeometry.clock.top + 1);
-  expect(clockGeometry.clock.right).toBeLessThanOrEqual(clockGeometry.menu.left - 2);
+  expect(clockGeometry.clock.width).toBeCloseTo(24, 1);
+  expect(clockGeometry.clock.height).toBeCloseTo(24, 1);
+  expect(clockGeometry.clock.right - clockGeometry.avatar.right).toBeCloseTo(2, 1);
+  expect(clockGeometry.clock.bottom - clockGeometry.avatar.bottom).toBeCloseTo(2, 1);
+  expect(clockGeometry.clock.left).toBeLessThan(clockGeometry.avatar.right);
+  expect(clockGeometry.clock.right).toBeLessThan(clockGeometry.time.left);
   await expect(beta.locator('.cv-row-time')).toHaveAttribute('datetime', '2026-12-06T18:30:00.000Z');
 
   // Switching native selection must not make an unrelated running row type in the header.
@@ -776,6 +959,459 @@ test('v0.6: native processing drives typing while scheduled clocks stay below or
     return JSON.stringify(actual) === JSON.stringify(attributes) ? [] : [{id:node.id,before:attributes,after:actual}];
   }));
   expect(changed, 'Original progress and schedule nodes retain their attributes').toEqual([]);
+});
+
+test('v0.7: native unread counts, unknown markers, preview checks and hidden pin controls remain truthful and reversible', async ({ page }) => {
+  await loadFixture(page, 'work-thread', { settings: {colorScheme:'dark'}, beforeTheme: async page => page.evaluate(() => {
+    const beta = document.querySelector('[data-sidebar-archive-chatgpt-id="fixture-beta"]');
+    beta.setAttribute('data-unread-count', '3');
+    beta.setAttribute('data-updated-at', '2026-12-06T18:30:00.000Z');
+    const badge = document.createElement('span'); badge.id = 'native-unread-count'; badge.setAttribute('role', 'status');
+    badge.setAttribute('data-unread-count', '3'); badge.setAttribute('aria-label', '3 unread messages'); badge.textContent = '3'; beta.append(badge);
+    const pin = document.createElement('button'); pin.type = 'button'; pin.id = 'native-hover-pin'; pin.setAttribute('aria-label', 'Fixar chat'); pin.textContent = 'Pin'; beta.append(pin);
+    window.fixture.unreadBadge = badge; window.fixture.pin = pin; window.fixture.pinClicks = 0;
+    pin.addEventListener('click', () => { window.fixture.pinClicks += 1; });
+    const gamma = document.querySelector('[data-sidebar-archive-chatgpt-id="fixture-gamma"]');
+    gamma.setAttribute('data-last-message-role', 'user');
+    const subtitle = document.createElement('span'); subtitle.setAttribute('data-sidebar-item-description', ''); subtitle.textContent = 'A native sent planning note.'; gamma.append(subtitle);
+  }) });
+  const beta = page.locator('[data-sidebar-archive-chatgpt-id="fixture-beta"]');
+  const badge = beta.locator(':scope > .cv-unread-badge');
+  const gamma = page.locator('[data-sidebar-archive-chatgpt-id="fixture-gamma"]');
+  await expect(badge).toHaveText('3');
+  await expect(badge).toHaveAttribute('data-cv-count', '3');
+  await expect(badge).toHaveCSS('background-color', 'rgb(33, 192, 99)');
+  await expect(beta.locator('.cv-row-time')).toHaveCSS('font-weight', '600');
+  await expect(page.locator('#native-unread-count')).toBeHidden();
+  await expect(gamma.locator('.cv-preview-text')).toHaveText('A native sent planning note.');
+  await expect(gamma.locator('.cv-preview-checks')).toBeVisible();
+  await expect(gamma.locator('.cv-preview-checks')).toHaveAttribute('aria-hidden', 'true');
+  await expect(gamma.locator('.cv-preview-checks svg')).toHaveCSS('width', '18px');
+  await expect(page.locator('[data-sidebar-archive-chatgpt-id="fixture-alpha"] .cv-preview-checks')).toBeHidden();
+  await beta.hover();
+  await expect(page.locator('#native-hover-pin')).toBeHidden();
+  await expect(beta.locator('[data-cv-row-menu-control]')).toBeVisible();
+  const geometry = await beta.evaluate(row => {
+    const rect = selector => { const r = row.querySelector(selector).getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}; };
+    return {badge:rect('.cv-unread-badge'),time:rect('.cv-row-time'),menu:rect('[data-cv-row-menu-control]'),preview:rect('.cv-preview-text')};
+  });
+  expect(geometry.badge.top).toBeGreaterThanOrEqual(geometry.time.bottom + 2);
+  expect(geometry.badge.right).toBeLessThanOrEqual(geometry.menu.left - 2);
+  expect(geometry.preview.right).toBeLessThanOrEqual(geometry.badge.left - 2);
+
+  await page.evaluate(() => {
+    document.querySelector('[data-sidebar-archive-chatgpt-id="fixture-beta"]').setAttribute('data-unread-count', '0');
+    window.fixture.unreadBadge.setAttribute('data-unread-count', '0');
+    window.fixture.unreadBadge.setAttribute('aria-label', '0 unread messages');
+    document.querySelector('[data-sidebar-archive-chatgpt-id="fixture-gamma"]').setAttribute('data-last-message-role', 'assistant');
+  });
+  await expect(badge).toHaveCount(0);
+  await expect(beta).not.toHaveAttribute('data-cv-unread', /.*/);
+  await expect(gamma.locator('.cv-preview-checks')).toBeHidden();
+  await page.evaluate(() => {
+    document.querySelector('[data-sidebar-archive-chatgpt-id="fixture-beta"]').removeAttribute('data-unread-count');
+    window.fixture.unreadBadge.removeAttribute('data-unread-count');
+    window.fixture.unreadBadge.setAttribute('aria-label', 'Unread conversation');
+  });
+  await expect(badge).toHaveAttribute('data-cv-count', 'unknown');
+  await expect(badge).toHaveText('');
+  await expect(badge).toHaveCSS('width', '10px');
+  await page.evaluate(() => { window.fixture.unreadBadge.hidden = true; });
+  await expect(badge).toHaveCount(0);
+  await page.evaluate(() => {
+    window.fixture.unreadBadge.hidden = false;
+    window.fixture.unreadBadge.setAttribute('data-unread-count', '120');
+    window.fixture.unreadBadge.setAttribute('aria-label', '120 unread messages');
+  });
+  await expect(badge).toHaveText('99+');
+  await expect(badge).toHaveAttribute('aria-label', /120/);
+  await preferences(page, { enabled:false });
+  await expect(page.locator('.cv-unread-badge, .cv-row-preview')).toHaveCount(0);
+  await expect(page.locator('#native-unread-count')).toBeVisible();
+  await expect(page.locator('#native-hover-pin')).toBeVisible();
+  await page.locator('#native-hover-pin').click();
+  expect(await page.evaluate(() => window.fixture.pinClicks)).toBe(1);
+  expect(await page.evaluate(() => window.fixture.unreadBadge === document.getElementById('native-unread-count') && window.fixture.pin === document.getElementById('native-hover-pin'))).toBe(true);
+});
+
+test('v0.7: only observed background completions add local unread activity and viewing the latest response clears it', async ({ page }) => {
+  await loadFixture(page, 'work-thread');
+  const beta = page.locator('[data-sidebar-archive-chatgpt-id="fixture-beta"]');
+  const badge = beta.locator('.cv-unread-badge');
+  await expect(page.locator('.cv-unread-badge')).toHaveCount(0);
+  await beta.evaluate(row => {
+    row.setAttribute('data-updated-at', '2026-12-06T19:30:00Z');
+    row.querySelector('[data-thread-title]').textContent = 'Renamed native conversation';
+  });
+  await expect(beta.locator('.cv-row-time')).toHaveAttribute('datetime', '2026-12-06T19:30:00.000Z');
+  await expect(badge).toHaveCount(0);
+  // A short native spinner remount is not a completed response.
+  await beta.evaluate(row => row.setAttribute('data-sidebar-indicator', 'working'));
+  await expect(beta.locator('.cv-typing')).toBeVisible();
+  await beta.evaluate(row => row.removeAttribute('data-sidebar-indicator'));
+  await expect(beta).not.toHaveAttribute('data-cv-row-typing', /.*/);
+  await beta.evaluate(row => row.setAttribute('data-sidebar-indicator', 'working'));
+  await expect(beta.locator('.cv-typing')).toBeVisible();
+  await page.waitForTimeout(450);
+  await expect(badge).toHaveCount(0);
+  for (const count of ['1','2']) {
+    await beta.evaluate(row => row.setAttribute('data-sidebar-indicator', 'working'));
+    await expect(beta.locator('.cv-typing')).toBeVisible();
+    await expect(beta.locator('.cv-preview-checks')).toBeHidden();
+    await beta.evaluate(row => row.removeAttribute('data-sidebar-indicator'));
+    await expect(badge).toHaveText(count);
+  }
+  await beta.evaluate(row => row.setAttribute('data-updated-at', '2026-12-06T19:31:00Z'));
+  await expect(beta.locator('.cv-row-time')).toHaveAttribute('datetime', '2026-12-06T19:31:00.000Z');
+  await expect(badge).toHaveText('2');
+  // An explicit original zero is authoritative over the session fallback.
+  await beta.evaluate(row => row.setAttribute('data-unread-count', '0'));
+  await expect(badge).toHaveCount(0);
+  await beta.evaluate(row => row.removeAttribute('data-unread-count'));
+  await expect(badge).toHaveCount(0);
+  await beta.evaluate(row => row.setAttribute('data-sidebar-indicator', 'working'));
+  await expect(beta.locator('.cv-typing')).toBeVisible();
+  await beta.evaluate(row => row.removeAttribute('data-sidebar-indicator'));
+  await expect(badge).toHaveText('1');
+  await page.evaluate(() => {
+    document.querySelector('a[href="/c/fixture-alpha"]').removeAttribute('aria-current');
+    document.querySelector('[data-sidebar-archive-chatgpt-id="fixture-beta"] [data-thread-title-trigger] a').setAttribute('aria-current', 'page');
+    history.replaceState({}, '', '/c/fixture-beta');
+    [...document.querySelectorAll('[data-chatgpt-assistant-response]')].at(-1).scrollIntoView({block:'center'});
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page.locator('.cv-contact-name')).toHaveText('Renamed native conversation');
+  await expect(badge).toHaveCount(0);
+  await beta.evaluate(row => row.setAttribute('data-sidebar-indicator', 'working'));
+  await expect(beta.locator('.cv-typing')).toBeVisible();
+  await beta.evaluate(row => row.removeAttribute('data-sidebar-indicator'));
+  await expect(beta).not.toHaveAttribute('data-cv-row-typing', /.*/);
+  await expect(badge).toHaveCount(0);
+  const stored = await page.evaluate(() => window.__chatveilTest.getStoredValues());
+  expect(Object.keys(stored)).toEqual(['chatveilSettings']);
+  expect(Object.keys(stored.chatveilSettings).sort()).toEqual(['colorScheme','contactName','enabled','nativeControls']);
+});
+
+test.describe('sidebar calendar labels', () => {
+  test.use({timezoneId:'America/Sao_Paulo',locale:'en-US'});
+  test('v0.7: sidebar labels follow local calendar days while original datetimes and message clock times stay unchanged', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-07T15:30:00.000Z'));
+    const dates = {
+      'fixture-alpha':'2026-12-07T15:00:00.000Z',
+      'fixture-beta':'2026-12-06T22:00:00.000Z',
+      'fixture-gamma':'2026-12-05T15:00:00.000Z',
+      'fixture-delta':'2026-11-30T15:00:00.000Z',
+    };
+    await loadFixture(page, 'work-thread', {beforeTheme: async page => page.evaluate(dates => {
+      for (const [id, value] of Object.entries(dates)) document.querySelector(`[data-sidebar-archive-chatgpt-id="${id}"]`).setAttribute('data-updated-at',value);
+      document.querySelector('[data-user-message-bubble]').setAttribute('data-created-at','2026-12-05T18:04:00.000Z');
+    },dates)});
+    const time = id => page.locator(`[data-sidebar-archive-chatgpt-id="${id}"] > .cv-row-time`);
+    await expect(time('fixture-alpha')).toHaveText('12:00');
+    await expect(time('fixture-beta')).toHaveText('Yesterday');
+    await expect(time('fixture-gamma')).toHaveText('Saturday');
+    await expect(time('fixture-delta')).toHaveText('30/11/2026');
+    const messageTime = page.locator('[data-user-message-bubble]').first().locator('.cv-message-time');
+    await expect(messageTime).toHaveText('15:04');
+    for (const [id, value] of Object.entries(dates)) await expect(time(id)).toHaveAttribute('datetime',value);
+
+    await page.clock.setFixedTime(new Date('2026-12-08T15:30:00.000Z'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(time('fixture-alpha')).toHaveText('Yesterday');
+    await expect(time('fixture-beta')).toHaveText('Sunday');
+    await expect(messageTime).toHaveText('15:04');
+    for (const [id, value] of Object.entries(dates)) await expect(time(id)).toHaveAttribute('datetime',value);
+  });
+});
+
+test('v0.7: navigating away from a global Stop signal does not fabricate unread activity in either transition order', async ({ page }) => {
+  await loadFixture(page,'work-thread');
+  const alpha=page.locator('[data-sidebar-archive-chatgpt-id="fixture-alpha"]');
+  const beta=page.locator('[data-sidebar-archive-chatgpt-id="fixture-beta"]');
+  const setGenerating=async active=>page.evaluate(active=>{
+    const button=document.querySelector('[data-cv-composer] button[aria-label="Enviar"], [data-cv-composer] button[data-testid="stop-button"]');
+    button.type=active?'button':'submit';button.setAttribute('aria-label',active?'Stop generating':'Enviar');
+    if(active)button.setAttribute('data-testid','stop-button');else button.removeAttribute('data-testid');
+  },active);
+  const navigate=async (id,removeStop=false)=>page.evaluate(({id,removeStop})=>{
+    for(const node of document.querySelectorAll('[aria-current="page"]'))node.removeAttribute('aria-current');
+    document.querySelector(`[data-sidebar-archive-chatgpt-id="${id}"] [data-thread-title-trigger] a`).setAttribute('aria-current','page');
+    history.replaceState({},'',`/c/${id}`);
+    if(removeStop){const button=document.querySelector('[data-testid="stop-button"]');button.type='submit';button.setAttribute('aria-label','Enviar');button.removeAttribute('data-testid');}
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  },{id,removeStop});
+
+  await setGenerating(true);
+  await expect(alpha.locator('.cv-typing')).toBeVisible();
+  await navigate('fixture-beta',true);
+  await expect(alpha).not.toHaveAttribute('data-cv-row-typing',/.*/);
+  await page.waitForTimeout(550);
+  await expect(alpha.locator('.cv-unread-badge')).toHaveCount(0);
+
+  // Stop->Send first can schedule a debounce before navigation is observed.
+  await navigate('fixture-alpha');
+  await setGenerating(true);
+  await expect(alpha.locator('.cv-typing')).toBeVisible();
+  await setGenerating(false);
+  await expect(alpha).not.toHaveAttribute('data-cv-row-typing',/.*/);
+  await navigate('fixture-beta');
+  await page.waitForTimeout(550);
+  await expect(alpha.locator('.cv-unread-badge')).toHaveCount(0);
+
+  // A pending completion from the row's own indicator remains valid across
+  // navigation, unlike a composer-wide Stop signal with no row evidence.
+  await beta.evaluate(row=>row.setAttribute('data-sidebar-indicator','working'));
+  await expect(beta.locator('.cv-typing')).toBeVisible();
+  await beta.evaluate(row=>row.removeAttribute('data-sidebar-indicator'));
+  await expect(beta).not.toHaveAttribute('data-cv-row-typing',/.*/);
+  await navigate('fixture-alpha');
+  await expect(beta.locator('.cv-unread-badge')).toHaveText('1');
+});
+
+test('v0.7: an already open message menu invokes the replacement native action instead of its detached predecessor', async ({ page }) => {
+  await loadFixture(page,'work-thread',{beforeTheme:async page=>page.evaluate(()=>{
+    const button=document.querySelector('.turn-action-controls [aria-label="Copiar resposta"]');
+    window.fixture.actionReplacement={old:button,oldCalls:0,newCalls:0};
+    button.addEventListener('click',()=>window.fixture.actionReplacement.oldCalls++);
+  })});
+  const trigger=page.locator('[data-chatgpt-assistant-response]').first().locator(':scope > .cv-message-menu-button');
+  await trigger.focus();await trigger.press('Enter');
+  const item=page.locator('body > .cv-message-menu').getByRole('menuitem',{name:'Copiar resposta',exact:true});
+  await expect(item).toBeVisible();
+  await page.evaluate(()=>{
+    const replacement=document.createElement('button');replacement.type='button';replacement.setAttribute('aria-label','Copiar resposta');replacement.textContent='Copiar';
+    replacement.addEventListener('click',()=>window.fixture.actionReplacement.newCalls++);
+    window.fixture.actionReplacement.old.replaceWith(replacement);window.fixture.actionReplacement.current=replacement;
+  });
+  await item.click();
+  expect(await page.evaluate(()=>({old:window.fixture.actionReplacement.oldCalls,current:window.fixture.actionReplacement.newCalls,oldConnected:window.fixture.actionReplacement.old.isConnected}))).toEqual({old:0,current:1,oldConnected:false});
+  await expect(page.locator('body > .cv-message-menu')).toHaveCount(0);
+  await expect(page.locator('[data-cv-action-host],[data-cv-action-anchor]')).toHaveCount(0);
+  expect(await page.evaluate(()=>window.fixture.actionReplacement.current.isConnected)).toBe(true);
+});
+
+test('v0.7: message chevrons keep user and assistant native actions separate and preserve nested native popups', async ({ page }) => {
+  await loadFixture(page, 'work-thread', {beforeTheme: async page => page.evaluate(() => {
+    const user = document.querySelector('[data-user-message-bubble]');
+    user.textContent='Short question';
+    const turn = user.closest('[data-virtualized-turn]');
+    const assistant = turn.querySelector('[data-chatgpt-assistant-response]');
+    const userActions = document.createElement('div'); userActions.setAttribute('data-message-actions',''); userActions.id='native-user-actions';
+    const userCopy = document.createElement('button'); userCopy.type='button'; userCopy.setAttribute('aria-label','Copy user question'); userCopy.textContent='Copy question'; userActions.append(userCopy); user.after(userActions);
+    const assistantActions = turn.querySelector('.turn-action-controls'); assistantActions.id='native-assistant-actions';
+    const assistantCopy = assistantActions.querySelector('[aria-label="Copiar resposta"]');
+    const options = document.createElement('button'); options.type='button'; options.setAttribute('aria-label','Native response options'); options.textContent='Options'; assistantActions.append(options);
+    const disabled = document.createElement('button'); disabled.type='button'; disabled.disabled=true; disabled.setAttribute('aria-label','Unavailable response action'); assistantActions.append(disabled);
+    window.fixture.messageActions={user,assistant,userCopy,assistantCopy,userActions,assistantActions,userCopies:0,assistantCopies:0,optionsCalls:0,nativeChoices:0};
+    userCopy.addEventListener('click',()=>window.fixture.messageActions.userCopies++);
+    assistantCopy.addEventListener('click',()=>window.fixture.messageActions.assistantCopies++);
+    options.addEventListener('click',()=>{
+      window.fixture.messageActions.optionsCalls++;
+      options.setAttribute('aria-expanded','true');
+      const popup=document.createElement('div'); popup.id='native-message-popup'; popup.setAttribute('role','menu');
+      popup.style.cssText='position:fixed;left:600px;top:160px;z-index:5000;box-sizing:border-box;width:180px;height:100px;padding:14px;background:rgb(39,44,61);color:white;opacity:1';
+      const choice=document.createElement('button'); choice.type='button'; choice.textContent='Native response detail'; choice.setAttribute('role','menuitem');
+      choice.addEventListener('click',()=>{window.fixture.messageActions.nativeChoices++;options.setAttribute('aria-expanded','false');popup.remove();});
+      popup.append(choice);assistantActions.append(popup);choice.focus();
+    });
+  })});
+  const user=page.locator('[data-user-message-bubble]').first();
+  const assistant=page.locator('[data-chatgpt-assistant-response]').first();
+  const userTrigger=user.locator(':scope > .cv-message-menu-button');
+  const assistantTrigger=assistant.locator(':scope > .cv-message-menu-button');
+  await expect(userTrigger).toHaveCount(1);
+  await expect(assistantTrigger).toHaveCount(1);
+  const messageTime=user.locator('.cv-message-time');
+  await expect(messageTime).toBeVisible();
+  await expect(page.locator('#native-user-actions')).toBeHidden();
+  await expect(page.locator('#native-assistant-actions')).toBeHidden();
+  await user.hover();
+  const maskBefore=await user.evaluate(node=>{
+    const time=node.querySelector('.cv-message-time'),trigger=node.querySelector('.cv-message-menu-button');
+    return {background:getComputedStyle(node).backgroundColor,time:time.getBoundingClientRect().toJSON(),trigger:trigger.getBoundingClientRect().toJSON(),text:node.firstChild.nodeValue};
+  });
+  await userTrigger.click();
+  let menu=page.locator('body > .cv-message-menu');
+  await expect(menu.getByRole('menuitem')).toHaveCount(1);
+  // Metadata and the trigger can geometrically overlap: the intended hover
+  // mask must remain opaque after the native 120ms button transition ends.
+  await page.waitForTimeout(180);
+  await expect(userTrigger).toHaveCSS('background-color',maskBefore.background);
+  await expect(userTrigger).toHaveCSS('z-index','5');
+  const maskAfter=await user.evaluate(node=>({time:node.querySelector('.cv-message-time').getBoundingClientRect().toJSON(),trigger:node.querySelector('.cv-message-menu-button').getBoundingClientRect().toJSON(),text:node.firstChild.nodeValue}));
+  expect(maskAfter).toEqual({time:maskBefore.time,trigger:maskBefore.trigger,text:maskBefore.text});
+  await expect(menu.getByRole('menuitem',{name:'Copy user question',exact:true})).toBeFocused();
+  await menu.getByRole('menuitem',{name:'Copy user question',exact:true}).click();
+  expect(await page.evaluate(()=>window.fixture.messageActions.userCopies)).toBe(1);
+  expect(await page.evaluate(()=>window.fixture.messageActions.assistantCopies)).toBe(0);
+  await expect(menu).toHaveCount(0);
+  await expect(page.locator('[data-cv-action-host],[data-cv-action-anchor]')).toHaveCount(0);
+  await expect(userTrigger).toBeFocused();
+  await expect(messageTime).toBeVisible();
+
+  await assistantTrigger.focus(); await assistantTrigger.press('Enter');
+  menu=page.locator('body > .cv-message-menu');
+  await expect(menu.getByRole('menuitem',{name:'Copy user question',exact:true})).toHaveCount(0);
+  await expect(menu.getByRole('menuitem',{name:'Unavailable response action',exact:true})).toBeDisabled();
+  await menu.getByRole('menuitem',{name:'Copiar resposta',exact:true}).click();
+  expect(await page.evaluate(()=>window.fixture.messageActions.assistantCopies)).toBe(1);
+  expect(await page.evaluate(()=>window.fixture.messageActions.userCopies)).toBe(1);
+  await assistantTrigger.focus(); await assistantTrigger.press('Enter');
+  await page.locator('body > .cv-message-menu').getByRole('menuitem',{name:'Native response options',exact:true}).click();
+  expect(await page.evaluate(()=>window.fixture.messageActions.optionsCalls), 'Moving focus from the first menu item must not remove a later item before its click').toBe(1);
+  const nativePopup=page.locator('#native-message-popup');
+  await expect(nativePopup).toBeVisible();
+  await expect(nativePopup).toHaveCSS('background-color','rgb(39, 44, 61)');
+  await expect(nativePopup).toHaveCSS('padding','14px');
+  expect(await nativePopup.evaluate(node=>{const r=node.getBoundingClientRect();return [r.width,r.height];})).toEqual([180,100]);
+  await expect(page.locator('#native-assistant-actions')).toHaveCSS('opacity','1');
+  await nativePopup.getByRole('menuitem',{name:'Native response detail',exact:true}).click();
+  expect(await page.evaluate(()=>window.fixture.messageActions.nativeChoices)).toBe(1);
+  await expect(nativePopup).toHaveCount(0);
+  await expect(page.locator('[data-cv-action-host],[data-cv-action-anchor]')).toHaveCount(0);
+  await expect(assistantTrigger).toBeFocused();
+
+  // A control with no usable label must remain reachable in its native bar.
+  await page.evaluate(()=>{
+    const button=document.createElement('button');button.type='button';button.id='native-unlabelled-action';
+    button.style.cssText='width:30px;height:30px';
+    window.fixture.messageActions.unlabelledClicks=0;
+    button.addEventListener('click',()=>window.fixture.messageActions.unlabelledClicks++);
+    window.fixture.messageActions.assistantActions.append(button);
+  });
+  await expect(page.locator('#native-assistant-actions')).not.toHaveAttribute('data-cv-actions-collapsed','true');
+  await assistant.hover();
+  await page.locator('#native-unlabelled-action').click();
+  expect(await page.evaluate(()=>window.fixture.messageActions.unlabelledClicks)).toBe(1);
+  await preferences(page,{enabled:false});
+  await expect(page.locator('.cv-message-menu-button,.cv-message-menu')).toHaveCount(0);
+  expect(await page.evaluate(()=>{
+    const a=window.fixture.messageActions;
+    return a.userCopy===document.querySelector('#native-user-actions button')&&a.assistantCopy===document.querySelector('#native-assistant-actions [aria-label="Copiar resposta"]');
+  })).toBe(true);
+});
+
+test('v0.7: replacing an editor inside the same native form reconnects emoji insertion and undo to the new editor', async ({ page }) => {
+  await loadFixture(page,'work-home');
+  await page.locator('[data-cv-editor]').fill('Detached draft must not be changed.');
+  await page.locator('.cv-emoji-button').click();
+  await page.evaluate(()=>{
+    const old=window.fixture.editor;
+    const replacement=document.createElement('div');replacement.className=old.className;
+    replacement.setAttribute('data-composer-markdown','');replacement.contentEditable='true';replacement.setAttribute('role','textbox');replacement.setAttribute('aria-label','Remounted message');
+    replacement.textContent='Hello world';
+    window.fixture.remount={old,form:window.fixture.form,oldTrigger:document.querySelector('.cv-emoji-button'),oldPanel:document.querySelector('.cv-emoji-popover'),inputEvents:0};
+    replacement.addEventListener('input',()=>window.fixture.remount.inputEvents++);
+    old.replaceWith(replacement);window.fixture.editor=replacement;
+  });
+  const editor=page.locator('[data-cv-editor]');
+  await expect(editor).toHaveText('Hello world');
+  await expect(page.locator('.cv-emoji-button')).toHaveCount(1);
+  await expect(page.locator('.cv-emoji-popover')).toHaveCount(1);
+  expect(await page.evaluate(()=>!window.fixture.remount.oldTrigger.isConnected&&!window.fixture.remount.oldPanel.isConnected&&window.fixture.remount.form===window.fixture.form)).toBe(true);
+  await editor.focus();
+  await page.evaluate(()=>{
+    const text=document.createTreeWalker(window.fixture.editor,NodeFilter.SHOW_TEXT).nextNode();
+    const range=document.createRange();range.setStart(text,6);range.collapse(true);
+    const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
+  });
+  await page.locator('.cv-emoji-button').click();
+  await page.locator('[data-cv-emoji="🙂"]').click();
+  await expect(editor).toHaveText('Hello 🙂world');
+  expect(await page.evaluate(()=>window.fixture.remount.old.textContent)).toBe('Detached draft must not be changed.');
+  expect(await page.evaluate(()=>window.fixture.remount.inputEvents)).toBeGreaterThan(0);
+  expect(await page.evaluate(()=>window.fixture.sends)).toBe(0);
+  await editor.press('Control+z');
+  await expect(editor).toHaveText('Hello world');
+  await page.locator('[data-cv-composer] button[type="submit"]').click();
+  expect(await page.evaluate(()=>window.fixture.sends)).toBe(1);
+  expect(await page.evaluate(()=>window.fixture.lastMessage)).toBe('Hello world');
+  await preferences(page,{enabled:false});
+  await expect(page.locator('[data-composer-markdown]')).toHaveAttribute('aria-label','Remounted message');
+  await expect(page.locator('[data-cv-editor],.cv-emoji-button')).toHaveCount(0);
+  expect(await page.evaluate(()=>window.fixture.editor.isConnected&&window.fixture.form===window.fixture.remount.form)).toBe(true);
+});
+
+test('v0.7: send ink stays unclipped, green accents and a single header divider preserve native inline popups', async ({ page }) => {
+  await loadFixture(page,'work-thread',{settings:{colorScheme:'dark'},beforeTheme:async page=>page.evaluate(()=>{
+    const popup=document.createElement('div');popup.id='native-inline-composer-popup';popup.setAttribute('role','menu');
+    popup.style.cssText='position:fixed;right:220px;top:180px;z-index:3000;box-sizing:border-box;width:184px;height:116px;padding:18px;background:rgb(48,50,65);color:rgb(242,243,244);border:3px solid rgb(70,72,88);border-radius:9px';
+    const choice=document.createElement('button');choice.type='button';choice.setAttribute('role','menuitem');choice.textContent='Native popup choice';choice.style.cssText='box-sizing:border-box;width:120px;height:42px;padding:6px;background:rgb(70,72,88);color:rgb(242,243,244);font:400 13px/20px Arial;border:2px solid rgb(96,98,114);border-radius:5px';
+    const popupAccent=document.createElement('span');popupAccent.id='native-popup-accent';popupAccent.setAttribute('data-tone','accent');popupAccent.style.color='rgb(147,51,234)';popupAccent.textContent='Native accent';
+    popup.append(choice,popupAccent);document.querySelector('[data-composer-trailing-controls]').append(popup);
+    const accent=document.createElement('span');accent.id='native-message-accent';accent.setAttribute('data-tone','accent');accent.style.color='rgb(147,51,234)';accent.textContent='Native response highlight';document.querySelector('[data-chatgpt-assistant-response] p').append(accent);
+    const inspect=node=>{const s=getComputedStyle(node),r=node.getBoundingClientRect();return {background:s.backgroundColor,color:s.color,padding:s.padding,border:s.border,width:r.width,height:r.height,font:s.font};};
+    window.fixture.popupSnapshot={surface:inspect(popup),button:inspect(choice)};window.fixture.popupClicks=0;
+    choice.addEventListener('click',()=>window.fixture.popupClicks++);
+  })});
+  const styles=await page.evaluate(()=>{
+    const inspect=node=>{const s=getComputedStyle(node),r=node.getBoundingClientRect();return {background:s.backgroundColor,color:s.color,padding:s.padding,border:s.border,width:r.width,height:r.height,font:s.font};};
+    return {before:window.fixture.popupSnapshot,after:{surface:inspect(document.getElementById('native-inline-composer-popup')),button:inspect(document.querySelector('#native-inline-composer-popup button'))}};
+  });
+  expect(styles.after).toEqual(styles.before);
+  await expect(page.locator('#native-popup-accent')).toHaveCSS('color','rgb(147, 51, 234)');
+  await expect(page.locator('#native-message-accent')).toHaveCSS('color','rgb(33, 192, 99)');
+  await page.getByRole('menuitem',{name:'Native popup choice',exact:true}).click();
+  expect(await page.evaluate(()=>window.fixture.popupClicks)).toBe(1);
+  await expect(page.locator('.cv-chat-header > .cv-header-actions')).toHaveCSS('gap','16px');
+  await expect(page.locator('[data-cv-main]')).toHaveCSS('border-inline-start-width','0px');
+  await expect(page.locator('[data-cv-sidebar-panel]')).toHaveCSS('border-inline-end-width','1px');
+  await expect(page.locator('[data-cv-sidebar-panel]')).toHaveCSS('border-inline-end-color','rgba(255, 255, 255, 0.1)');
+  const assertSendGeometry=async()=>{
+    const geometry=await page.locator('[data-cv-composer] button[type="submit"]').evaluate(button=>{
+      const svg=[...button.querySelectorAll('svg')].find(node=>node.getClientRects().length);
+      const b=button.getBoundingClientRect(),s=svg.getBoundingClientRect(),ink=svg.getBBox(),view=svg.viewBox.baseVal;
+      const clipped=[];
+      for(let p=button;p&&p!==document.documentElement;p=p.parentElement){
+        if(!p.getClientRects().length)continue;
+        const style=getComputedStyle(p),r=p.getBoundingClientRect();
+        if((/(hidden|clip|auto|scroll)/.test(style.overflowX)&&(s.left<r.left-1||s.right>r.right+1))||(/(hidden|clip|auto|scroll)/.test(style.overflowY)&&(s.top<r.top-1||s.bottom>r.bottom+1)))clipped.push(p.tagName);
+      }
+      return {button:[b.width,b.height],svg:[s.width,s.height],inside:b.left<=s.left&&b.right>=s.right&&b.top<=s.top&&b.bottom>=s.bottom,inkInside:ink.x>=view.x-.1&&ink.y>=view.y-.1&&ink.x+ink.width<=view.x+view.width+.1&&ink.y+ink.height<=view.y+view.height+.1,clipped};
+    });
+    expect(geometry.button).toEqual([40,40]);expect(geometry.svg).toEqual([24,24]);
+    expect(geometry.inside).toBe(true);expect(geometry.inkInside).toBe(true);expect(geometry.clipped).toEqual([]);
+  };
+  await assertSendGeometry();
+  await page.locator('[data-cv-editor]').fill('First line\nSecond line\nThird line\nFourth line');
+  await assertSendGeometry();
+  await preferences(page,{colorScheme:'light'});
+  await expect(page.locator('#native-message-accent')).toHaveCSS('color','rgb(27, 135, 85)');
+  await expect(page.locator('#native-popup-accent')).toHaveCSS('color','rgb(147, 51, 234)');
+  await expect(page.locator('[data-cv-sidebar-panel]')).toHaveCSS('border-inline-end-color','rgba(0, 0, 0, 0.1)');
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('.cv-chat-header > .cv-header-actions')).toHaveCSS('gap','8px');
+  await assertSendGeometry();
+  await expectNoHorizontalPageOverflow(page);
+});
+
+test('v0.7: the native scroll-to-latest button stays in the corner and keeps its visibility and click handler', async ({ page }) => {
+  await loadFixture(page, 'work-thread', {beforeTheme: async page => page.evaluate(() => {
+    const button=document.querySelector('[aria-label="Ir para a última mensagem"]');
+    window.fixture.scrollButton=button;window.fixture.scrollClicks=0;
+    button.addEventListener('click',()=>window.fixture.scrollClicks++);
+  })});
+  const button=page.locator('[data-cv-scroll-bottom]');
+  await expect(button).toHaveCount(1);
+  await expect(button).toHaveCSS('width','40px');
+  await expect(button).toHaveCSS('height','40px');
+  await expect(button).toHaveCSS('bottom','24px');
+  await expect(button).toHaveCSS('transform','none');
+  const inset=await button.evaluate(node=>document.querySelector('[data-cv-main]').getBoundingClientRect().right-node.getBoundingClientRect().right);
+  expect(inset).toBeGreaterThanOrEqual(20);expect(inset).toBeLessThanOrEqual(40);
+  await button.click();
+  expect(await page.evaluate(()=>window.fixture.scrollClicks)).toBe(1);
+  await button.evaluate(node=>node.style.opacity='0');
+  await expect(button).toHaveCSS('opacity','0');
+  await button.evaluate(node=>node.style.opacity='1');
+  await page.setViewportSize({width:390,height:844});
+  await expect(button).toHaveCSS('right','16px');
+  await button.click();
+  expect(await page.evaluate(()=>window.fixture.scrollClicks)).toBe(2);
+  await preferences(page,{enabled:false});
+  await expect(page.locator('[data-cv-scroll-bottom]')).toHaveCount(0);
+  expect(await page.evaluate(()=>window.fixture.scrollButton===document.querySelector('[aria-label="Ir para a última mensagem"]')&&window.fixture.scrollButton.textContent==='↓')).toBe(true);
+  await expect(page.locator('[aria-label="Ir para a última mensagem"]')).toHaveCSS('width','34px');
 });
 
 test('v0.6: project avatars have two overlapping layers and keep the original project click handler', async ({ page }) => {
@@ -927,17 +1563,18 @@ test('active sidebar search updates when native titles change through either tex
 
   // Updating Text.nodeValue emits characterData, with no added/removed nodes.
   await conversation.evaluate(node => { node.firstChild.nodeValue = 'Renamed conversation'; });
-  await expect(conversation).toHaveText('Renamed conversation');
+  await expect.poll(() => conversation.evaluate(node => node.firstChild.nodeValue)).toBe('Renamed conversation');
   await expect(conversation).toBeHidden();
 
   // Replacing textContent emits a childList containing text nodes only.
   await conversation.evaluate(node => { node.textContent = 'Weekend review'; });
+  await expect.poll(() => conversation.evaluate(node => node.firstChild.nodeValue)).toBe('Weekend review');
   await expect(conversation).toBeVisible();
   await conversation.evaluate(node => { node.textContent = 'Renamed again'; });
   await expect(conversation).toBeHidden();
   await search.fill('');
   await expect(conversation).toBeVisible();
-  await expect(conversation).toHaveText('Renamed again');
+  await expect.poll(() => conversation.evaluate(node => node.firstChild.nodeValue)).toBe('Renamed again');
   await expect(page.locator('a[href="/c/algorithms"]')).toBeVisible();
 });
 

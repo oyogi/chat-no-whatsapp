@@ -314,8 +314,9 @@ try:
       const status=document.createElement('span');status.id='fixture-processing';status.setAttribute('role','status');status.setAttribute('aria-label','Processando');
       row.append(status);
     """)
-    wait.until(lambda _driver: evaluate("return document.querySelectorAll('[data-sidebar-archive-chatgpt-id=fixture-alpha] .cv-typing-dots > i').length") == 3)
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('[data-sidebar-archive-chatgpt-id=fixture-alpha] .cv-typing').length") == 1)
     wait.until(lambda _driver: evaluate("return document.querySelectorAll('.cv-contact .cv-typing').length") == 1)
+    assert evaluate("return [...document.querySelectorAll('.cv-typing')].every(n=>getComputedStyle(n).fontWeight==='600'&&getComputedStyle(n).animationName==='none'&&![...n.querySelectorAll('.cv-typing-dots')].some(d=>d.getClientRects().length))")
     assert not driver.find_element(By.ID, 'fixture-processing').is_displayed()
     evaluate("document.getElementById('fixture-processing').remove()")
     wait.until(lambda _driver: evaluate("return document.querySelectorAll('.cv-typing').length") == 0)
@@ -323,7 +324,47 @@ try:
     assert evaluate("return document.querySelectorAll('.cv-project-avatar > .cv-project-badge [data-cv-icon=group]').length") >= 1
     wordmark = evaluate("const r=document.querySelector('.cv-wordmark').getBoundingClientRect();return {width:r.width,height:r.height}")
     assert abs(wordmark['width'] - 104) <= 1 and abs(wordmark['height'] - 28) <= 1
-    passed("native processing state drives typing indicators and project layers preserve the reference wordmark geometry")
+    passed("native processing drives static semibold typing text and project layers preserve wordmark geometry")
+
+    evaluate("""
+      const row=document.querySelector('[data-sidebar-archive-chatgpt-id=fixture-beta]');
+      row.setAttribute('data-unread-count','3');
+      const clock=document.createElement('span');clock.id='fixture-native-clock';clock.setAttribute('role','img');clock.setAttribute('aria-label','Tarefa agendada na nuvem');row.append(clock);
+      const pin=document.createElement('button');pin.type='button';pin.id='fixture-native-pin';pin.setAttribute('aria-label','Fixar chat');row.append(pin);
+      const preview=document.querySelector('[data-sidebar-archive-chatgpt-id=fixture-gamma]');preview.setAttribute('data-last-message-role','user');
+      const subtitle=document.createElement('span');subtitle.setAttribute('data-sidebar-item-description','');subtitle.textContent='A synthetic sent note';preview.append(subtitle);
+    """)
+    wait.until(lambda _driver: evaluate("return document.querySelector('[data-sidebar-archive-chatgpt-id=fixture-beta] .cv-unread-badge')?.textContent") == "3")
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('[data-sidebar-archive-chatgpt-id=fixture-beta] .cv-avatar-clock').length") == 1)
+    assert not driver.find_element(By.ID, 'fixture-native-clock').is_displayed()
+    assert not driver.find_element(By.ID, 'fixture-native-pin').is_displayed()
+    assert driver.find_element(By.CSS_SELECTOR, '[data-sidebar-archive-chatgpt-id=fixture-gamma] .cv-preview-checks').is_displayed()
+    evaluate("document.querySelector('[data-sidebar-archive-chatgpt-id=fixture-beta]').setAttribute('data-unread-count','0')")
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('[data-sidebar-archive-chatgpt-id=fixture-beta] .cv-unread-badge').length") == 0)
+    passed("native unread counts, scheduled avatar clocks, preview checks and hidden pins follow original state")
+
+    evaluate("""
+      const user=document.querySelector('[data-user-message-bubble]');
+      const bar=document.createElement('div');bar.setAttribute('data-message-actions','');
+      const button=document.createElement('button');button.type='button';button.setAttribute('aria-label','Copy synthetic user prompt');button.textContent='Copy prompt';bar.append(button);user.after(bar);
+      window.fixture.userCopies=0;button.addEventListener('click',()=>window.fixture.userCopies++);
+    """)
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('[data-user-message-bubble] > .cv-message-menu-button').length") == 1)
+    # Focus reveals the native-message trigger; the pointer then clicks the
+    # actual extension control instead of dispatching a synthetic click.
+    evaluate("document.querySelector('[data-user-message-bubble] > .cv-message-menu-button').focus()")
+    driver.find_element(By.CSS_SELECTOR, '[data-user-message-bubble] > .cv-message-menu-button').click()
+    assert evaluate("return document.querySelectorAll('body > .cv-message-menu [role=menuitem]').length") == 1
+    driver.find_element(By.CSS_SELECTOR, 'body > .cv-message-menu [aria-label="Copy synthetic user prompt"]').click()
+    assert evaluate("return window.fixture.userCopies") == 1
+    assert evaluate("return window.fixture.copies") == 0
+    evaluate("document.querySelector('[data-chatgpt-assistant-response] > .cv-message-menu-button').focus()")
+    driver.find_element(By.CSS_SELECTOR, '[data-chatgpt-assistant-response] > .cv-message-menu-button').click()
+    driver.find_element(By.CSS_SELECTOR, 'body > .cv-message-menu [aria-label="Copiar resposta"]').click()
+    assert evaluate("return window.fixture.copies") == 1
+    assert evaluate("return window.fixture.userCopies") == 1
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('[data-cv-action-host],[data-cv-action-anchor]').length") == 0)
+    passed("per-message chevrons invoke distinct original user and assistant copy handlers")
 
     evaluate("""
       const button=document.querySelector('[data-composer-navigation-target=reasoning]');
@@ -358,6 +399,24 @@ try:
     assert editor.text == "Hello world"
     passed("emoji insertion preserves the native caret, undo history and unsent draft")
 
+    evaluate("""
+      const old=window.fixture.editor;const replacement=document.createElement('div');replacement.className=old.className;
+      replacement.setAttribute('data-composer-markdown','');replacement.contentEditable='true';replacement.setAttribute('role','textbox');replacement.setAttribute('aria-label','Remounted message');replacement.textContent='Hello world';
+      window.fixture.previousEditor=old;window.fixture.previousEmoji=document.querySelector('.cv-emoji-button');old.replaceWith(replacement);window.fixture.editor=replacement;
+    """)
+    wait.until(lambda _driver: evaluate("return window.fixture.editor===document.querySelector('[data-cv-editor]')&&!window.fixture.previousEmoji.isConnected"))
+    assert evaluate("return document.querySelectorAll('.cv-emoji-button').length") == 1
+    editor=driver.find_element(By.CSS_SELECTOR,'[data-cv-editor]');editor.click()
+    evaluate("const r=document.createRange();r.setStart(window.fixture.editor.firstChild,6);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)")
+    driver.find_element(By.CSS_SELECTOR,'.cv-emoji-button').click()
+    driver.find_element(By.CSS_SELECTOR,'[data-cv-emoji="🙂"]').click()
+    assert editor.text == "Hello 🙂world"
+    assert evaluate("return window.fixture.previousEditor.textContent") == "Hello world"
+    editor.send_keys(Keys.CONTROL,'z',Keys.NULL)
+    assert editor.text == "Hello world"
+    assert evaluate("return window.fixture.sends") == 0
+    passed("emoji actions reconnect to a remounted editor inside the same native form")
+
     stream = driver.find_element(By.ID, "fixture-live-activity")
     assert stream.get_attribute("data-cv-stream") == "true"
     assert evaluate("return getComputedStyle(window.fixture.activity).backgroundColor") == "rgb(36, 38, 38)"
@@ -379,6 +438,69 @@ try:
     wait.until(lambda _driver: not evaluate("return document.querySelector('main').hasAttribute('inert')"))
     passed("narrow viewport sidebar opens and releases native main", narrow_viewport)
     driver.save_screenshot(str(OUTPUT / "firefox-work-narrow.png"))
+
+    driver.set_window_size(1440, 1000)
+    driver.get("https://chatgpt.com/?fixture=work")
+    wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-active")') == "true")
+    during_gap = driver.execute_async_script("""
+      const done=arguments[arguments.length-1];
+      const pending=document.createElement('div');pending.setAttribute('role','status');pending.textContent='Loading the next native conversation';
+      document.querySelector('main').replaceChildren(pending);
+      setTimeout(()=>done({active:document.documentElement.getAttribute('data-cv-active'),theme:document.documentElement.getAttribute('data-cv-theme')}),300);
+    """)
+    assert during_gap == {"active": "true", "theme": "dark"}
+    evaluate("""
+      const form=document.createElement('form');form.setAttribute('data-chatgpt-composer','');
+      const editor=document.createElement('div');editor.setAttribute('data-composer-markdown','');editor.contentEditable='false';editor.setAttribute('role','textbox');editor.textContent='Native remount draft';
+      form.append(editor);document.querySelector('main').replaceChildren(form);
+      window.__lifecycle={editor,form,sends:0};form.addEventListener('submit',event=>{event.preventDefault();window.__lifecycle.sends++;});
+    """)
+    wait.until(lambda _driver: evaluate("return window.__lifecycle.form.hasAttribute('data-cv-composer')"))
+    evaluate("window.__lifecycle.editor.contentEditable='true'")
+    wait.until(lambda _driver: evaluate("return window.__lifecycle.editor.hasAttribute('data-cv-editor')"))
+    assert evaluate("return window.__lifecycle.editor===document.querySelector('[data-cv-editor]')&&window.__lifecycle.editor.textContent==='Native remount draft'")
+    evaluate("window.__lifecycle.form.requestSubmit()")
+    assert evaluate("return window.__lifecycle.sends") == 1
+    passed("recognized shell survives a native remount and attribute-only editor readiness")
+
+    evaluate("""
+      const parsed=new DOMParser().parseFromString(arguments[0],'text/html');
+      for(const script of parsed.querySelectorAll('script'))script.remove();
+      const body=document.importNode(parsed.body,true);const editor=body.querySelector('[data-composer-markdown]');
+      window.__replacement={body,editor};document.body.replaceWith(body);
+    """, work)
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('[data-cv-main]').length") == 1)
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('.cv-chat-header').length") == 1)
+    for selector in (".cv-chat-header", ".cv-sidebar-tools", ".cv-backdrop"):
+        evaluate("document.querySelector(arguments[0]).remove()", selector)
+        wait.until(lambda _driver, current=selector: evaluate("return document.querySelectorAll(arguments[0]).length", current) == 1)
+    evaluate("for(const name of ['data-cv-active','data-cv-theme','data-cv-controls'])document.documentElement.removeAttribute(name)")
+    wait.until(lambda _driver: evaluate("return document.documentElement.getAttribute('data-cv-active')==='true'&&document.documentElement.getAttribute('data-cv-theme')==='dark'&&document.documentElement.getAttribute('data-cv-controls')==='false'"))
+    evaluate("const message=document.createElement('div');message.id='fixture-after-body-replacement';message.setAttribute('data-message-author-role','assistant');message.textContent='Native update after replacing body';document.querySelector('main').append(message)")
+    wait.until(lambda _driver: evaluate("return document.getElementById('fixture-after-body-replacement').getAttribute('data-cv-message')") == "assistant")
+    assert evaluate("return window.__replacement.body===document.body&&window.__replacement.editor===document.querySelector('[data-cv-editor]')")
+    passed("replacement body stays observed and removed theme chrome and root markers repair themselves")
+
+    tab(popup_tab)
+    driver.find_element(By.CSS_SELECTOR, 'label[for="enabled"]').click()
+    wait_setting("enabled", False)
+    tab(page_tab)
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('[data-cv-owned]').length") == 0)
+    disabled_after_mutation = driver.execute_async_script("""
+      const done=arguments[arguments.length-1];document.body.append(document.createElement('div'));
+      window.__replacement.editor.setAttribute('data-testid','changed-after-disable');
+      setTimeout(()=>done({active:document.documentElement.getAttribute('data-cv-active'),owned:document.querySelectorAll('[data-cv-owned]').length}),300);
+    """)
+    assert disabled_after_mutation == {"active": None, "owned": 0}
+    tab(popup_tab)
+    driver.find_element(By.CSS_SELECTOR, 'label[for="enabled"]').click()
+    wait_setting("enabled", True)
+    tab(page_tab)
+    wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-active")') == "true")
+    evaluate("history.replaceState({},'', '/auth/login');window.dispatchEvent(new PopStateEvent('popstate'))")
+    wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-active")') is None)
+    assert evaluate("return document.querySelectorAll('[data-cv-owned]').length") == 0
+    passed("explicit disable and an SPA authentication route override automatic theme repair")
 
     driver.get("https://chatgpt.com/auth/login")
     assert evaluate('return document.documentElement.getAttribute("data-cv-active")') is None
