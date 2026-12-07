@@ -196,5 +196,20 @@
   },
   "typing": {
     "message": "typing…"
+  },
+  "yesterday": {
+    "message": "Yesterday"
+  },
+  "unreadMessages": {
+    "message": "Unread messages: {count}"
+  },
+  "unreadConversation": {
+    "message": "New messages"
+  },
+  "scheduledConversation": {
+    "message": "Scheduled conversation"
+  },
+  "messageMenu": {
+    "message": "Message options"
   }
 }

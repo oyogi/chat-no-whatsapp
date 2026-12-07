@@ -196,5 +196,20 @@
   },
   "typing": {
     "message": "digitando…"
+  },
+  "yesterday": {
+    "message": "Ontem"
+  },
+  "unreadMessages": {
+    "message": "Mensagens não lidas: {count}"
+  },
+  "unreadConversation": {
+    "message": "Novas mensagens"
+  },
+  "scheduledConversation": {
+    "message": "Conversa agendada"
+  },
+  "messageMenu": {
+    "message": "Opções da mensagem"
   }
 }
