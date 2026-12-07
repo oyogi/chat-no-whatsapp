@@ -248,6 +248,25 @@ try:
     assert "more tokens" in driver.find_element(By.CSS_SELECTOR, '[data-testid="conversation-turn-5"]').text
     passed("new message decoration and synthetic streaming preserve a single header")
 
+    evaluate("""
+      const user=document.querySelector('[data-message-author-role=user]');
+      const [assistant,ambiguous]=document.querySelectorAll('[data-message-author-role=assistant]');
+      user.setAttribute('data-chatgpt-search-message-ids','fixture-shared-assistant fixture-shared-user');
+      assistant.setAttribute('data-chatgpt-search-message-ids','fixture-shared-user fixture-shared-assistant');
+      ambiguous.setAttribute('data-chatgpt-search-message-ids','fixture-shared-assistant fixture-shared-other');
+      const script=document.createElement('script');script.type='application/json';
+      script.textContent=JSON.stringify({mapping:{
+        user:{message:{id:'fixture-shared-user',author:{role:'user'},create_time:'2026-12-07T12:00:00.000Z'}},
+        assistant:{message:{id:'fixture-shared-assistant',author:{role:'assistant'},create_time:'2026-12-07T12:05:00.000Z'}},
+        other:{message:{id:'fixture-shared-other',author:{role:'assistant'},create_time:'2026-12-07T12:15:00.000Z'}}
+      }});
+      document.head.append(script);
+    """)
+    wait.until(lambda _driver: evaluate("return document.querySelector('[data-testid=conversation-turn-1] .cv-message-time')?.dateTime") == "2026-12-07T12:00:00.000Z")
+    wait.until(lambda _driver: evaluate("return document.querySelector('[data-testid=conversation-turn-2] .cv-message-time')?.dateTime") == "2026-12-07T12:05:00.000Z")
+    assert evaluate("const t=document.querySelector('[data-testid=conversation-turn-4] .cv-message-time');return !!t&&t.hidden&&!t.hasAttribute('datetime')")
+    passed("shared native message IDs retain distinct user and assistant times while ambiguous records stay undated")
+
     driver.get("https://chatgpt.com/?fixture=work")
     wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-active")') == "true")
     assert evaluate("return window.fixture.editor === document.querySelector('[data-composer-markdown]')")
@@ -392,12 +411,12 @@ try:
     editor.send_keys("Hello world")
     evaluate("const e=window.fixture.editor;const t=document.createTreeWalker(e,NodeFilter.SHOW_TEXT).nextNode();const r=document.createRange();r.setStart(t,6);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r);")
     driver.find_element(By.CSS_SELECTOR, '.cv-emoji-button').click()
-    driver.find_element(By.CSS_SELECTOR, '[data-cv-emoji="🙂"]').click()
-    assert editor.text == "Hello 🙂world"
+    driver.find_element(By.CSS_SELECTOR, '[data-cv-emoji="😀"]').click()
+    assert editor.text == "Hello 😀world"
     assert evaluate("return window.fixture.sends") == 0
     editor.send_keys(Keys.CONTROL, "z", Keys.NULL)
     assert editor.text == "Hello world"
-    passed("emoji insertion preserves the native caret, undo history and unsent draft")
+    passed("clicking a non-first emoji preserves the native caret, undo history and unsent draft")
 
     evaluate("""
       const old=window.fixture.editor;const replacement=document.createElement('div');replacement.className=old.className;
@@ -409,8 +428,8 @@ try:
     editor=driver.find_element(By.CSS_SELECTOR,'[data-cv-editor]');editor.click()
     evaluate("const r=document.createRange();r.setStart(window.fixture.editor.firstChild,6);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)")
     driver.find_element(By.CSS_SELECTOR,'.cv-emoji-button').click()
-    driver.find_element(By.CSS_SELECTOR,'[data-cv-emoji="🙂"]').click()
-    assert editor.text == "Hello 🙂world"
+    driver.find_element(By.CSS_SELECTOR,'[data-cv-emoji="❤️"]').click()
+    assert editor.text == "Hello ❤️world"
     assert evaluate("return window.fixture.previousEditor.textContent") == "Hello world"
     editor.send_keys(Keys.CONTROL,'z',Keys.NULL)
     assert editor.text == "Hello world"

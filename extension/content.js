@@ -35,6 +35,7 @@
   const TIME_ATTRIBUTES = ["data-created-at", "data-message-timestamp", "data-timestamp"];
   const ROW_TIME_ATTRIBUTES = ["data-updated-at", "data-last-message-at", ...TIME_ATTRIBUTES];
   const MESSAGE_IDS = ["data-message-id", "data-user-message-id", "data-accepted-prompt-id", "data-chatgpt-search-unit-key", "data-content-search-unit-key", "data-chatgpt-search-message-ids"];
+  const ROW_ID_ATTRIBUTES = ["data-sidebar-archive-chatgpt-id", "data-app-action-sidebar-project-id", "data-sidebar-project-id", "data-sidebar-chatgpt-conversation-key", "data-app-action-sidebar-thread-id"];
   const UNREAD_ATTRIBUTES = ["data-unread-count", "data-sidebar-unread-count", "data-app-action-sidebar-thread-unread-count", "data-unread", "data-is-unread", "data-app-action-sidebar-thread-unread"];
   let settings = api.defaults;
   let main = null;
@@ -435,7 +436,16 @@
       if (getComputedStyle(parent).display === "none") hosts.push(parent);
     }
     const hidden = hosts.length > 0 || getComputedStyle(target).display === "none";
-    if (!hidden) { target.click(); return; }
+    if (!hidden) {
+      target.click();
+      queueMicrotask(() => {
+        // Copy-like actions leave focus behind when their proxy disappears.
+        // Respect native popups or editors that deliberately took that focus.
+        const focused = document.activeElement;
+        if (returnFocus?.isConnected && (focused === document.body || !focused?.isConnected)) returnFocus.focus({preventScroll: true});
+      });
+      return;
+    }
     const style = own(element("style"));
     // A temporary measurable anchor makes native popovers open at the clicked
     // menu item. Original controls are never cloned, moved or reimplemented.
@@ -463,13 +473,56 @@
     state.timer = setTimeout(() => { if (nativeAction === state && !state.seenOpen) clearNativeAction(true); }, 1500);
   }
 
+  const menuItemActions = new WeakMap();
+
+  function setMenuItemLabel(item, label) {
+    if (item.title !== label) item.title = label;
+    if (item.getAttribute("aria-label") !== label) item.setAttribute("aria-label", label);
+    const text = item.querySelector(":scope > .cv-menu-label");
+    if (text && text.textContent !== label) text.textContent = label;
+  }
+
+  function syncMenuActions() {
+    if (!activeMenu?.scope) return;
+    const {menu, scope, message} = activeMenu;
+    const actions = nativeActions(scope, message);
+    const focused = document.activeElement;
+    const items = [...menu.querySelectorAll("button")];
+    for (const item of items) {
+      const binding = menuItemActions.get(item);
+      if (!binding) continue;
+      const current = actions.find(action => action.target === binding.target) ||
+        actions.find(action => action.label === binding.label && action.glyph === binding.glyph);
+      item.disabled = !current || current.target.disabled || current.target.getAttribute("aria-disabled") === "true";
+      if (!current) continue;
+      if (current.label !== binding.label || current.glyph !== binding.glyph || current.target !== binding.target) {
+        setMenuItemLabel(item, current.label);
+        const glyph = nativeActionIcon(current.target) || (current.glyph ? icon(current.glyph) : null);
+        const previous = item.querySelector(":scope > svg");
+        if (glyph) { if (previous) previous.replaceWith(glyph); else item.prepend(glyph); }
+        else previous?.remove();
+      }
+      Object.assign(binding, current);
+    }
+    const toggle = menu.querySelector(".cv-native-toggle");
+    if (toggle) setMenuItemLabel(toggle, t(settings.nativeControls ? "hideNative" : "showNative"));
+    // Keep the current item and its focus for ordinary updates. If it becomes
+    // unavailable, move within this menu only; never pull focus from the page.
+    if (items.includes(focused) && focused.disabled && (document.activeElement === focused || document.activeElement === document.body)) {
+      const index = items.indexOf(focused);
+      const next = items.slice(index + 1).find(item => !item.disabled) || items.slice(0, index).reverse().find(item => !item.disabled);
+      (next || menu).focus({preventScroll: true});
+    }
+  }
+
   function populateMenu(menu, scope, message = null) {
     menu.replaceChildren();
     for (const action of nativeActions(scope, message)) {
+      const binding = {...action};
       const item = button(null, action.label, () => {
         // React may replace the original button while this menu is open.
         // Resolve the same labelled action in its current scope at click time.
-        const current = nativeActions(scope, message).find(candidate => candidate.label === action.label && candidate.glyph === action.glyph);
+        const current = nativeActions(scope, message).find(candidate => candidate.label === binding.label && candidate.glyph === binding.glyph);
         if (!current || current.target.disabled || current.target.getAttribute("aria-disabled") === "true") { closeMenu(true); return; }
         invokeNative(current, item);
       }, "cv-native-action");
@@ -478,6 +531,7 @@
       item.disabled = action.target.disabled || action.target.getAttribute("aria-disabled") === "true";
       item.setAttribute("role", "menuitem");
       item.append(element("span", "cv-menu-label", action.label));
+      menuItemActions.set(item, binding);
       menu.append(item);
     }
     const add = (glyph, label, action, className = "") => {
@@ -503,6 +557,7 @@
     if (wasOpen || !message.isConnected) return;
     const menu = own(element("div", "cv-menu cv-message-menu"));
     menu.setAttribute("role", "menu");
+    menu.tabIndex = -1;
     menu.setAttribute("aria-label", t("messageMenu"));
     populateMenu(menu, "message", message);
     if (!menu.children.length) { owned.delete(menu); return; }
@@ -514,7 +569,7 @@
     const above = bounds.top - size.height - 4;
     menu.style.top = `${Math.max(8, Math.min(below + size.height <= innerHeight - 8 ? below : above, innerHeight - size.height - 8))}px`;
     trigger.setAttribute("aria-expanded", "true");
-    activeMenu = {menu, trigger, message, anchorBounds: bounds, disposable: true};
+    activeMenu = {menu, trigger, message, scope: "message", anchorBounds: bounds, disposable: true};
     menu.addEventListener("keydown", event => {
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeMenu(true); return; }
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
@@ -522,6 +577,7 @@
       const items = [...menu.querySelectorAll("button:not(:disabled)")];
       const index = items.indexOf(document.activeElement);
       const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 :
+        index < 0 ? (event.key === "ArrowDown" ? 0 : items.length - 1) :
         (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
       items[next]?.focus();
     });
@@ -531,7 +587,7 @@
         if (activeMenu?.menu === menu && !menu.contains(document.activeElement) && document.activeElement !== trigger) closeMenu();
       });
     });
-    menu.querySelector("button:not(:disabled)")?.focus();
+    (menu.querySelector("button:not(:disabled)") || menu).focus();
   }
 
   function decorateMessageMenus() {
@@ -587,6 +643,7 @@
     const menu = element("div", "cv-menu");
     menu.hidden = true;
     menu.setAttribute("role", "menu");
+    menu.tabIndex = -1;
     menu.setAttribute("aria-label", t(scope === "app" ? "appMenu" : "conversationMenu"));
     wrapper.setAttribute("data-cv-menu-scope", scope);
     const trigger = button("more", t(scope === "app" ? "appMenu" : "conversationMenu"), () => {
@@ -597,8 +654,8 @@
       populateMenu(menu, scope);
       menu.hidden = false;
       trigger.setAttribute("aria-expanded", "true");
-      activeMenu = {menu, trigger};
-      menu.querySelector("button:not(:disabled)")?.focus();
+      activeMenu = {menu, trigger, scope};
+      (menu.querySelector("button:not(:disabled)") || menu).focus();
     }, "cv-menu-toggle");
     trigger.setAttribute("aria-haspopup", "menu");
     trigger.setAttribute("aria-expanded", "false");
@@ -609,6 +666,7 @@
       const buttons = [...menu.querySelectorAll("button:not(:disabled)")];
       const index = buttons.indexOf(document.activeElement);
       const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 :
+        index < 0 ? (event.key === "ArrowDown" ? 0 : buttons.length - 1) :
         (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
       buttons[next]?.focus();
     });
@@ -793,7 +851,8 @@
     if (href) {
       try { const url = new URL(href, location.origin); if (url.origin === location.origin) return `chat:${url.pathname}`; } catch { /* Use a native identity below. */ }
     }
-    return `${kind}:${row.getAttribute("data-sidebar-archive-chatgpt-id") || row.getAttribute("data-app-action-sidebar-project-id") || row.getAttribute("data-sidebar-project-id") || row.getAttribute("data-sidebar-chatgpt-conversation-key") || title}`;
+    const nativeId = ROW_ID_ATTRIBUTES.map(attribute => row.getAttribute(attribute)).find(Boolean);
+    return `${kind}:${nativeId || title}`;
   }
 
   function messageKey(message, role) {
@@ -829,13 +888,21 @@
       const ids = [fromPath, node.getAttribute("data-sidebar-archive-chatgpt-id"), node.getAttribute("data-sidebar-chatgpt-conversation-key"), node.getAttribute("data-app-action-sidebar-thread-id")];
       for (const id of ids) { const date = id && timestamps?.conversation(id); if (date) return {date, source: "native"}; }
     } else {
+      const role = node.matches(USER_MESSAGE) ? "user" : "assistant";
       const ids = new Set();
       for (const attribute of MESSAGE_IDS) {
         const id = node.closest(`[${attribute}]`)?.getAttribute(attribute);
         if (!id) continue;
-        for (const candidate of id.split(/[\s,]+/)) { ids.add(candidate); const date = timestamps?.message(candidate); if (date) return {date, source: "native"}; }
+        for (const candidate of id.split(/[\s,]+/)) if (candidate) ids.add(candidate);
       }
-      const role = node.matches(USER_MESSAGE) ? "user" : "assistant";
+      // A shared turn can name both the prompt and its replies. Match author
+      // and identity before accepting a date; multiple replies are ambiguous.
+      const matches = [...ids].map(id => timestamps?.message(id, {role})).filter(Boolean);
+      if (matches.length === 1) return {date: matches[0], source: "native"};
+      if (ids.size === 1) {
+        const date = timestamps?.message([...ids][0], {role, allowUntyped: true});
+        if (date) return {date, source: "native"};
+      }
       const fromMessage = timestamps?.messageAt?.(node, {ids: [...ids], role});
       if (fromMessage) return {date: fromMessage, source: "native"};
     }
@@ -1248,9 +1315,14 @@
       const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + offset + items.length) % items.length;
       items[next].focus();
     });
-    panel.addEventListener("focusout", () => queueMicrotask(() => {
-      if (emojiPicker?.panel === panel && !panel.contains(document.activeElement) && document.activeElement !== trigger) closeEmoji();
-    }));
+    panel.addEventListener("focusout", event => {
+      // A native focus transition briefly exposes BODY as activeElement. Keep
+      // the picker open when pointer or keyboard focus moves to another emoji.
+      if (event.relatedTarget && (panel.contains(event.relatedTarget) || event.relatedTarget === trigger)) return;
+      queueMicrotask(() => {
+        if (emojiPicker?.panel === panel && !panel.contains(document.activeElement) && document.activeElement !== trigger) closeEmoji();
+      });
+    });
     leading.append(trigger);
     form.append(panel);
     composerStates.set(form, {editor, trigger, panel, ownedLeading: leading.hasAttribute("data-cv-owned") ? leading : null});
@@ -1650,6 +1722,7 @@
     decorate();
     filterChats();
     decorateHeaderActions();
+    syncMenuActions();
     updateConversationSearch(0, false);
     updateTab();
     if (!calendarTimer) {
@@ -1687,6 +1760,13 @@
       if (target?.closest("[data-cv-owned]")) continue;
       if (metadataChanged(record)) { schedule(); break; }
       if (target?.closest("head")) continue;
+      if (activeMenu && ["characterData", "childList"].includes(record.type)) {
+        const referencedLabel = [...activeMenu.menu.querySelectorAll(".cv-native-action")].some(item => {
+          const control = menuItemActions.get(item)?.target;
+          return control?.getAttribute("aria-labelledby")?.split(/\s+/).some(id => document.getElementById(id)?.contains(target));
+        });
+        if (target?.closest('button, [role="button"]') || referencedLabel) { schedule(); break; }
+      }
       if (conversationSearch && !conversationSearch.panel.hidden && target?.closest("[data-cv-message]") && record.type === "characterData") { schedule(); break; }
       const unstamped = target?.closest('[data-cv-message][data-cv-time-known="false"]');
       if (unstamped && (record.type === "characterData" || (record.type === "childList" && [...record.addedNodes, ...record.removedNodes].some(node => node.nodeType === Node.TEXT_NODE)))) {
@@ -1716,7 +1796,7 @@
     settings = api.normalize(next);
     if (settings.enabled && !suspended) {
       if (!observing) {
-        observer.observe(root, {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["id", "role", "contenteditable", "data-id", "data-composer-markdown", "data-message-author-role", "data-user-message-bubble", "data-chatgpt-assistant-response", "data-chatgpt-agent-turn-start", "data-testid", "aria-label", "aria-hidden", "hidden", "title", "disabled", "datetime", "data-dictation-button", "data-composer-placement", "data-app-shell-main-surface", "data-app-shell-sidebar-open", "aria-busy", "aria-current", "data-selected", "data-sidebar-indicator", "data-sidebar-status", "data-app-action-sidebar-thread-status", "data-app-action-sidebar-thread-active", "data-app-action-sidebar-thread-selected", "data-is-streaming", "data-talvt-turn-state", "data-cv-active", "data-cv-theme", "data-cv-controls", "data-cv-main", "data-cv-sidebar", ...TIME_ATTRIBUTES, ...ROW_TIME_ATTRIBUTES, ...MESSAGE_IDS, ...UNREAD_ATTRIBUTES]});
+        observer.observe(root, {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["id", "href", "role", "contenteditable", "data-id", "data-composer-markdown", "data-message-author-role", "data-user-message-bubble", "data-chatgpt-assistant-response", "data-chatgpt-agent-turn-start", "data-testid", "aria-label", "aria-labelledby", "aria-disabled", "aria-hidden", "hidden", "title", "disabled", "datetime", "data-dictation-button", "data-composer-placement", "data-app-shell-main-surface", "data-app-shell-sidebar-open", "aria-busy", "aria-current", "data-selected", "data-sidebar-indicator", "data-sidebar-status", "data-app-action-sidebar-thread-status", "data-app-action-sidebar-thread-active", "data-app-action-sidebar-thread-selected", "data-is-streaming", "data-talvt-turn-state", "data-cv-active", "data-cv-theme", "data-cv-controls", "data-cv-main", "data-cv-sidebar", ...TIME_ATTRIBUTES, ...ROW_TIME_ATTRIBUTES, ...MESSAGE_IDS, ...ROW_ID_ATTRIBUTES, ...UNREAD_ATTRIBUTES]});
         observing = true;
       }
       refresh();

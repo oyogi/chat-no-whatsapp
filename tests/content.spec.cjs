@@ -695,6 +695,16 @@ test('app menu supports keyboard navigation, actions and Escape focus restoratio
   await page.keyboard.press('Enter');
   await expect(menu).toBeVisible();
   await expect(nativeItem).toBeFocused();
+  await nativeItem.evaluate(item => { window.fixture.controlsMenuItem = item; });
+  // Settings can change from the extension popup while this menu stays open.
+  // Its caption and callback must describe the same current operation.
+  await preferences(page, { nativeControls: true });
+  const hideNativeItem = menu.getByRole('menuitem', { name: 'Hide ChatGPT controls', exact: true });
+  await expect(hideNativeItem).toBeFocused();
+  expect(await hideNativeItem.evaluate(item => item === window.fixture.controlsMenuItem)).toBe(true);
+  await preferences(page, { nativeControls: false });
+  await expect(nativeItem).toBeFocused();
+  expect(await nativeItem.evaluate(item => item === window.fixture.controlsMenuItem)).toBe(true);
   await page.keyboard.press('ArrowDown');
   await expect(appearanceItem).toBeFocused();
   await page.keyboard.press('End');
@@ -763,6 +773,15 @@ test('app and chat menus are distinct and hidden native model actions open at a 
   expect(await page.evaluate(() => window.fixture.selectedModel)).toBe(true);
   await expect(page.locator('[data-cv-action-host], [data-cv-action-anchor]')).toHaveCount(0);
   await expect(page.locator('#page-header')).toBeHidden();
+  // The same action remains native when the underlying controls are visible.
+  // Returning keyboard focus after simple actions must not steal popup focus.
+  await preferences(page, { nativeControls: true });
+  await page.locator('.cv-chat-header .cv-menu-toggle').click();
+  await choice.click();
+  await expect(page.getByRole('menuitem', { name: 'Native model choice', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => window.fixture.modelClicks)).toBe(2);
+  await preferences(page, { nativeControls: false });
   await page.evaluate(() => {
     const summary = document.createElement('button'); summary.type = 'button'; summary.setAttribute('aria-label', 'Summary'); summary.setAttribute('data-thread-summary-panel-toggle', 'true');
     summary.addEventListener('click', () => setTimeout(() => {
@@ -1166,6 +1185,84 @@ test('v0.7: navigating away from a global Stop signal does not fabricate unread 
   await expect(beta).not.toHaveAttribute('data-cv-row-typing',/.*/);
   await navigate('fixture-alpha');
   await expect(beta.locator('.cv-unread-badge')).toHaveText('1');
+});
+
+test('open message menus follow native availability and labels without replacing items or stealing focus', async ({ page }) => {
+  await loadFixture(page, 'classic-chat', { beforeTheme: async page => page.evaluate(() => {
+    const copy = document.querySelector('[aria-label="Copy response"]');
+    for (const action of copy.parentElement.querySelectorAll('button')) action.disabled = true;
+    window.fixture.liveCopy = copy;
+    window.fixture.liveRetry = copy.parentElement.querySelector('[aria-label="Try again"]');
+  }) });
+  const trigger = page.locator('[data-message-author-role="assistant"]').first().locator(':scope > .cv-message-menu-button');
+  await trigger.focus();
+  await trigger.press('Enter');
+  const menu = page.locator('body > .cv-message-menu');
+  const copy = menu.getByRole('menuitem', { name: 'Copy response', exact: true });
+  await expect(copy).toBeDisabled();
+  await expect(menu).toBeFocused();
+  await copy.evaluate(item => { window.fixture.liveMenuItem = item; });
+  await page.evaluate(() => { window.fixture.liveCopy.disabled = false; });
+  await expect(copy).toBeEnabled();
+  await expect(menu).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(copy).toBeFocused();
+
+  await page.evaluate(() => window.fixture.liveCopy.setAttribute('aria-disabled', 'true'));
+  await expect(copy).toBeDisabled();
+  await expect(menu).toBeFocused();
+  await page.evaluate(() => {
+    window.fixture.liveCopy.removeAttribute('aria-disabled');
+    window.fixture.liveRetry.disabled = false;
+  });
+  await expect(copy).toBeEnabled();
+  await expect(menu).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(menu.getByRole('menuitem', { name: 'Try again', exact: true })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(copy).toBeFocused();
+  await page.evaluate(() => window.fixture.liveCopy.setAttribute('aria-label', 'Copy completed response'));
+  const renamed = menu.getByRole('menuitem', { name: 'Copy completed response', exact: true });
+  await expect(renamed).toBeFocused();
+  await expect(renamed).toHaveText('Copy completed response');
+  expect(await renamed.evaluate(item => item === window.fixture.liveMenuItem)).toBe(true);
+  await page.keyboard.press('Enter');
+  await expect(menu).toHaveCount(0);
+  expect(await page.evaluate(() => window.fixture.copies)).toBe(1);
+  await expect(trigger).toBeFocused();
+  await preferences(page, { nativeControls: true });
+  await trigger.press('Enter');
+  await expect(menu.getByRole('menuitem', { name: 'Copy completed response', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(await page.evaluate(() => window.fixture.copies)).toBe(2);
+});
+
+test('open conversation menus follow text and accessible native labels in place', async ({ page }) => {
+  await loadFixture(page, 'classic-chat', { beforeTheme: async page => page.evaluate(() => {
+    window.fixture.modelClicks = 0;
+    document.getElementById('model-picker').addEventListener('click', () => { window.fixture.modelClicks += 1; });
+    const label = document.createElement('span'); label.id = 'native-model-label'; label.hidden = true;
+    label.textContent = 'Model details'; document.getElementById('page-header').append(label);
+  }) });
+  await page.locator('.cv-chat-header .cv-menu-toggle').click();
+  const menu = page.locator('.cv-chat-header [role="menu"]');
+  await menu.getByRole('menuitem', { name: 'ChatGPT model', exact: true }).evaluate(item => { window.fixture.modelMenuItem = item; });
+  await page.evaluate(() => { document.getElementById('model-picker').firstChild.nodeValue = 'Current model'; });
+  const renamed = menu.getByRole('menuitem', { name: 'Current model', exact: true });
+  await expect(renamed).toBeFocused();
+  await expect(renamed).toHaveText('Current model');
+  await page.evaluate(() => document.getElementById('model-picker').setAttribute('aria-labelledby', 'native-model-label'));
+  const labelled = menu.getByRole('menuitem', { name: 'Model details', exact: true });
+  await expect(labelled).toBeFocused();
+  expect(await labelled.evaluate(item => item === window.fixture.modelMenuItem)).toBe(true);
+  await page.evaluate(() => { document.getElementById('native-model-label').firstChild.nodeValue = 'Updated model details'; });
+  const updated = menu.getByRole('menuitem', { name: 'Updated model details', exact: true });
+  await expect(updated).toBeFocused();
+  expect(await updated.evaluate(item => item === window.fixture.modelMenuItem)).toBe(true);
+  await updated.click();
+  expect(await page.evaluate(() => window.fixture.modelClicks)).toBe(1);
 });
 
 test('v0.7: an already open message menu invokes the replacement native action instead of its detached predecessor', async ({ page }) => {
@@ -1846,6 +1943,55 @@ test('message and row times prefer explicit native metadata and ignore dates quo
   await expect(other.locator('.cv-message-time')).toHaveAttribute('datetime', '2026-12-06T11:00:00.000Z');
 });
 
+test('hydrated message timestamps require a matching author and an unambiguous native identity', async ({ page }) => {
+  await loadFixture(page, 'classic-chat', { beforeTheme: async currentPage => {
+    await currentPage.evaluate(() => {
+      const [user, legacy] = document.querySelectorAll('[data-message-author-role="user"]');
+      const [assistant, ambiguous] = document.querySelectorAll('[data-message-author-role="assistant"]');
+      user.setAttribute('data-chatgpt-search-message-ids', 'hydrated-assistant hydrated-user');
+      assistant.setAttribute('data-chatgpt-search-message-ids', 'hydrated-legacy hydrated-user hydrated-assistant');
+      ambiguous.setAttribute('data-chatgpt-search-message-ids', 'hydrated-assistant hydrated-other-assistant');
+      legacy.setAttribute('data-message-id', 'hydrated-legacy');
+      const script = document.createElement('script');
+      script.type = 'application/json';
+      script.textContent = JSON.stringify({ mapping: {
+        user: { message: { id: 'hydrated-user', author: { role: 'user' }, create_time: '2026-12-07T12:00:00.000Z' } },
+        assistant: { message: { id: 'hydrated-assistant', author: { role: 'assistant' }, create_time: '2026-12-07T12:05:00.000Z' } },
+        other: { message: { id: 'hydrated-other-assistant', author: { role: 'assistant' }, create_time: '2026-12-07T12:15:00.000Z' } },
+        legacy: { message: { id: 'hydrated-legacy', create_time: '2026-12-07T12:10:00.000Z' } },
+      } });
+      document.head.append(script);
+    });
+  } });
+  const users = page.locator('[data-message-author-role="user"]');
+  const assistants = page.locator('[data-message-author-role="assistant"]');
+  await expect(users.nth(0).locator('.cv-message-time')).toHaveAttribute('datetime', '2026-12-07T12:00:00.000Z');
+  await expect(assistants.nth(0).locator('.cv-message-time')).toHaveAttribute('datetime', '2026-12-07T12:05:00.000Z');
+  await expect(users.nth(1).locator('.cv-message-time')).toHaveAttribute('datetime', '2026-12-07T12:10:00.000Z');
+  await expect(assistants.nth(1).locator('.cv-message-time')).toBeHidden();
+  await expect(assistants.nth(1).locator('.cv-message-time')).not.toHaveAttribute('datetime', /.*/);
+});
+
+test('passive message timestamps prefer exact local props and leave ambiguous local records undated', async ({ page }) => {
+  await loadFixture(page, 'classic-chat', { beforeTheme: async currentPage => {
+    await currentPage.evaluate(() => {
+      const [local, ambiguous] = document.querySelectorAll('[data-message-author-role="assistant"]');
+      const first = { id: 'props-first', author: { role: 'assistant' }, create_time: '2026-12-07T12:05:00.000Z' };
+      const second = { id: 'props-second', author: { role: 'assistant' }, create_time: '2026-12-07T12:15:00.000Z' };
+      for (const node of [local, ambiguous]) node.setAttribute('data-chatgpt-search-message-ids', 'props-first props-second');
+      local.__reactFiber$fixture = { tag: 5, stateNode: local, memoizedProps: {}, return: {
+        tag: 0, memoizedProps: { messages: [first, second] },
+      } };
+      local.__reactProps$fixture = { message: first };
+      ambiguous.__reactProps$fixture = { messages: [first, second] };
+    });
+  } });
+  const assistants = page.locator('[data-message-author-role="assistant"]');
+  await expect(assistants.nth(0).locator('.cv-message-time')).toHaveAttribute('datetime', '2026-12-07T12:05:00.000Z');
+  await expect(assistants.nth(1).locator('.cv-message-time')).toBeHidden();
+  await expect(assistants.nth(1).locator('.cv-message-time')).not.toHaveAttribute('datetime', /.*/);
+});
+
 test('missing original times stay absent through rescans and message remounts without storing history', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-06T21:35:00.000Z'));
   await loadFixture(page, 'work-thread');
@@ -1946,6 +2092,59 @@ test('decorative avatars use the local atlas and stay consistent with the select
   expect(remoteImages).toEqual([]);
 });
 
+test('native task identities keep distinct photos through renaming and follow recycled IDs or links', async ({ page }) => {
+  await loadFixture(page, 'work-thread', { beforeTheme: async currentPage => {
+    await currentPage.evaluate(() => {
+      const linked = document.querySelector('[data-app-action-sidebar-thread-row]');
+      linked.setAttribute('data-fixture-linked-task', '');
+      for (const suffix of ['a', 'b']) {
+        const row = document.createElement('div');
+        row.setAttribute('data-app-action-sidebar-thread-row', '');
+        row.setAttribute('data-app-action-sidebar-thread-id', `stable-task-${suffix}`);
+        row.setAttribute('data-fixture-task', suffix);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'Same title';
+        row.append(button);
+        linked.parentElement.append(row);
+      }
+      const script = document.createElement('script');
+      script.type = 'application/json';
+      script.textContent = JSON.stringify({ conversations: ['a', 'b', 'c'].map((suffix, index) => ({
+        id: `stable-task-${suffix}`, title: 'Same title', create_time: '2026-12-07T12:00:00.000Z',
+        update_time: `2026-12-07T12:${String(index * 5).padStart(2, '0')}:00.000Z`,
+      })) });
+      document.head.append(script);
+    });
+  } });
+  const first = page.locator('[data-fixture-task="a"]');
+  const second = page.locator('[data-fixture-task="b"]');
+  const firstPhoto = first.locator('.cv-row-avatar .cv-photo');
+  const secondPhoto = second.locator('.cv-row-avatar .cv-photo');
+  await expect(firstPhoto).toHaveAttribute('data-cv-avatar', /\d+/);
+  await expect(secondPhoto).toHaveAttribute('data-cv-avatar', /\d+/);
+  const initial = await firstPhoto.getAttribute('data-cv-avatar');
+  const other = await secondPhoto.getAttribute('data-cv-avatar');
+  expect(initial).not.toBe(other);
+  await first.locator(':scope > button').evaluate(button => { button.firstChild.nodeValue = 'Renamed title'; });
+  await expect(first).toHaveAttribute('data-cv-initial', 'R');
+  await expect(firstPhoto).toHaveAttribute('data-cv-avatar', initial);
+  await first.evaluate(row => row.setAttribute('data-app-action-sidebar-thread-id', 'stable-task-c'));
+  await expect(first.locator('.cv-row-time')).toHaveAttribute('datetime', '2026-12-07T12:10:00.000Z');
+  await expect(firstPhoto).not.toHaveAttribute('data-cv-avatar', initial);
+  await expect(firstPhoto).not.toHaveAttribute('data-cv-avatar', other);
+  await first.evaluate(row => row.setAttribute('data-app-action-sidebar-thread-id', 'stable-task-a'));
+  await expect(firstPhoto).toHaveAttribute('data-cv-avatar', initial);
+
+  const linked = page.locator('[data-fixture-linked-task]');
+  const linkedPhoto = linked.locator('.cv-row-avatar .cv-photo');
+  const originalLinkPhoto = await linkedPhoto.getAttribute('data-cv-avatar');
+  await linked.locator('a').evaluate(anchor => anchor.setAttribute('href', '/local/fixture-task-recycled'));
+  await expect(linkedPhoto).not.toHaveAttribute('data-cv-avatar', originalLinkPhoto);
+  await linked.locator('a').evaluate(anchor => anchor.setAttribute('href', '/local/fixture-task'));
+  await expect(linkedPhoto).toHaveAttribute('data-cv-avatar', originalLinkPhoto);
+});
+
 test('emoji insertion preserves the native contenteditable caret, input events, undo and submit handler', async ({ page }) => {
   await loadFixture(page, 'work-thread');
   const editor = page.locator('[data-composer-markdown]');
@@ -1965,8 +2164,10 @@ test('emoji insertion preserves the native contenteditable caret, input events, 
   await trigger.click();
   const picker = page.locator('.cv-emoji-popover[role="dialog"]');
   await expect(picker).toBeVisible();
-  await picker.locator('[data-cv-emoji="🙂"]').click();
-  await expect(editor).toHaveText('Olá 🙂mundo.');
+  // Opening focuses the first emoji. Picking another must survive the native
+  // focusout/focusin transition until its click inserts at the saved caret.
+  await picker.locator('[data-cv-emoji="😀"]').click();
+  await expect(editor).toHaveText('Olá 😀mundo.');
   await expect(editor).toBeFocused();
   await expect(picker).toBeHidden();
   expect(await page.evaluate(() => window.fixture.emojiInputEvents.length)).toBeGreaterThan(0);
@@ -1975,11 +2176,11 @@ test('emoji insertion preserves the native contenteditable caret, input events, 
   await page.keyboard.press('Control+z');
   await expect(editor).toHaveText('Olá mundo.');
   await trigger.click();
-  await picker.locator('[data-cv-emoji="🙂"]').click();
-  await expect(editor).toHaveText('Olá 🙂mundo.');
+  await picker.locator('[data-cv-emoji="❤️"]').click();
+  await expect(editor).toHaveText('Olá ❤️mundo.');
   await page.locator('form[data-chatgpt-composer] button[type="submit"]').click();
   expect(await page.evaluate(() => window.fixture.sends)).toBe(1);
-  expect(await page.evaluate(() => window.fixture.lastMessage)).toBe('Olá 🙂mundo.');
+  expect(await page.evaluate(() => window.fixture.lastMessage)).toBe('Olá ❤️mundo.');
 });
 
 test('emoji picker restores keyboard focus on Escape and preserves the native attachment control', async ({ page }) => {
@@ -1997,6 +2198,15 @@ test('emoji picker restores keyboard focus on Escape and preserves the native at
   const picker = page.locator('.cv-emoji-popover[role="dialog"]');
   await expect(picker).toBeVisible();
   await expect(picker.locator('.cv-emoji-choice').first()).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(picker.locator('[data-cv-emoji="😀"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-cv-editor]')).toHaveText('😀');
+  await expect(picker).toBeHidden();
+  expect(await page.evaluate(() => window.fixture.sends)).toBe(0);
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await expect(picker).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();
   await expect(trigger).toBeFocused();

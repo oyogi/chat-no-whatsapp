@@ -12,6 +12,7 @@
   const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
   const CREATE_FIELDS = ["create_time", "created_at", "createdAt"];
   const UPDATE_FIELDS = ["update_time", "updated_at", "updatedAt"];
+  const MESSAGE_ROLES = ["user", "assistant", "system", "tool"];
   const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
   const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
   const identity = value => typeof value === "string" && value.length > 0 && value.length <= 1024 && !/[\u0000-\u001f\u007f]/u.test(value) ? value : null;
@@ -79,9 +80,9 @@
     return null;
   }
 
-  function mergeTime(map, id, timestamp, revision) {
+  function mergeTime(map, id, timestamp, revision, role) {
     const previous = map.get(id);
-    if (!previous || revision >= previous.revision) map.set(id, {timestamp, revision});
+    if (!previous || revision >= previous.revision) map.set(id, {timestamp, revision, role: role ?? previous?.role});
   }
 
   function collectRecord(record, conversations, messages, messageContext = false, revision = 0) {
@@ -91,8 +92,11 @@
     const created = readDate(record, CREATE_FIELDS);
     const updated = readDate(record, UPDATE_FIELDS);
     const role = (object(record.author) ? record.author.role : undefined) ?? record.role;
-    if (created !== null && (messageContext || ["user", "assistant", "system", "tool"].includes(role))) {
-      mergeTime(messages, id, created, revision);
+    if (created !== null && (messageContext || MESSAGE_ROLES.includes(role))) {
+      // Preserve a known author when a later timestamp correction omits it.
+      // An explicit unsupported role must not become an untyped fallback.
+      const indexedRole = role == null ? undefined : typeof role === "string" ? role : "unknown";
+      mergeTime(messages, id, created, revision, indexedRole);
       return;
     }
     // Conversation summaries expose their own times, never message send times.
@@ -234,7 +238,12 @@
         if (/^__reactProps\$/u.test(name)) {
           const props = ownData(host, name);
           if (props && typeof props === "object") roots.push(props);
-        } else if (/^__reactFiber\$/u.test(name)) {
+        }
+      }
+      // The host's own props are more specific than an ancestor's Fiber props,
+      // regardless of the order in which React attached its expando names.
+      for (const name of names) {
+        if (/^__reactFiber\$/u.test(name)) {
           let fiber = ownData(host, name);
           while (fiber && typeof fiber === "object" && !fibers.has(fiber) && fibers.size < 48) {
             fibers.add(fiber);
@@ -254,46 +263,57 @@
     // application API. Read only bounded message-shaped records and fail closed
     // if their original creation time, exact identity or role is unavailable.
     const fields = ["message", "messages", "messageData", "response", "assistantResponse", "assistantMessage", "acceptedPrompt", "userMessage", "prompt", "item", "items", "data", "props", "children"];
-    const queue = roots.map(value => ({value, depth: 0, inheritedRole: null}));
     const visited = new Map();
     let visits = 0;
-    for (let cursor = 0; cursor < queue.length && visits < 128; cursor++) {
-      const {value, depth, inheritedRole} = queue[cursor];
-      if (!value || typeof value !== "object" || depth > 6) continue;
-      let array;
-      try { array = Array.isArray(value); } catch { continue; }
-      const authorRole = ownData(ownData(value, "author"), "role");
-      const declaredRole = authorRole ?? ownData(value, "role");
-      const actualRole = declaredRole ?? inheritedRole;
-      const context = ["user", "assistant"].includes(actualRole) ? actualRole : "untyped";
-      const roles = visited.get(value) || new Set();
-      if (roles.has(context)) continue;
-      roles.add(context);
-      visited.set(value, roles);
-      visits++;
-      const matchesId = ["id", "message_id", "messageId"].some(field => wanted.has(identity(ownData(value, field))));
-      if (matchesId && actualRole === role) {
-        for (const field of CREATE_FIELDS) {
-          const date = parseTimestamp(ownData(value, field));
-          if (date) return date;
+    for (const root of roots) {
+      const queue = [{value: root, depth: 0, inheritedRole: null}];
+      const matches = new Map();
+      let cursor = 0;
+      for (; cursor < queue.length && visits < 128; cursor++) {
+        const {value, depth, inheritedRole} = queue[cursor];
+        if (!value || typeof value !== "object" || depth > 6) continue;
+        let array;
+        try { array = Array.isArray(value); } catch { continue; }
+        const authorRole = ownData(ownData(value, "author"), "role");
+        const declaredRole = authorRole ?? ownData(value, "role");
+        const actualRole = declaredRole ?? inheritedRole;
+        const context = ["user", "assistant"].includes(actualRole) ? actualRole : "untyped";
+        const roles = visited.get(value) || new Set();
+        if (roles.has(context)) continue;
+        roles.add(context);
+        visited.set(value, roles);
+        visits++;
+        const id = ["id", "message_id", "messageId"].map(field => identity(ownData(value, field))).find(candidate => wanted.has(candidate));
+        if (id && actualRole === role) {
+          for (const field of CREATE_FIELDS) {
+            const date = parseTimestamp(ownData(value, field));
+            if (!date) continue;
+            if (wanted.size === 1) return date;
+            if (!matches.has(id)) matches.set(id, date);
+            // Multiple compatible IDs in one source cannot identify this bubble.
+            if (matches.size > 1) return null;
+            break;
+          }
+        }
+        if (depth === 6) continue;
+        if (array) {
+          const length = ownData(value, "length");
+          for (let index = 0; Number.isInteger(length) && index < Math.min(length, 48); index++) {
+            const child = ownData(value, String(index));
+            if (child && typeof child === "object") queue.push({value: child, depth: depth + 1, inheritedRole});
+          }
+        } else {
+          for (const field of fields) {
+            const child = ownData(value, field);
+            if (!child || typeof child !== "object") continue;
+            const fieldRole = ["acceptedPrompt", "userMessage"].includes(field) ? "user" :
+              ["assistantResponse", "assistantMessage"].includes(field) ? "assistant" : actualRole;
+            queue.push({value: child, depth: depth + 1, inheritedRole: fieldRole});
+          }
         }
       }
-      if (depth === 6) continue;
-      if (array) {
-        const length = ownData(value, "length");
-        for (let index = 0; Number.isInteger(length) && index < Math.min(length, 48); index++) {
-          const child = ownData(value, String(index));
-          if (child && typeof child === "object") queue.push({value: child, depth: depth + 1, inheritedRole});
-        }
-      } else {
-        for (const field of fields) {
-          const child = ownData(value, field);
-          if (!child || typeof child !== "object") continue;
-          const fieldRole = ["acceptedPrompt", "userMessage"].includes(field) ? "user" :
-            ["assistantResponse", "assistantMessage"].includes(field) ? "assistant" : actualRole;
-          queue.push({value: child, depth: depth + 1, inheritedRole: fieldRole});
-        }
-      }
+      if (cursor < queue.length) return null; // A partial scan cannot establish uniqueness.
+      if (matches.size === 1) return matches.values().next().value;
     }
     return null;
   }
@@ -389,8 +409,18 @@
     }
 
     const lookup = (map, id) => identity(id) && map.has(id) ? new Date(map.get(id).timestamp) : null;
+    const message = (id, options) => {
+      const record = identity(id) ? messages.get(id) : null;
+      if (!record) return null;
+      if (options !== undefined) {
+        const role = options?.role;
+        if (!MESSAGE_ROLES.includes(role) || (record.role !== role &&
+          !(options.allowUntyped === true && record.role === undefined))) return null;
+      }
+      return new Date(record.timestamp);
+    };
     refresh();
-    return Object.freeze({refresh, conversation: id => lookup(conversations, id), message: id => lookup(messages, id), messageAt});
+    return Object.freeze({refresh, conversation: id => lookup(conversations, id), message, messageAt});
   }
 
   function createAvatarAssignments(count = 16) {

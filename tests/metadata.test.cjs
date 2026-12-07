@@ -128,6 +128,52 @@ test('structured metadata recognizes message records but not nearby content, arb
   assert.equal(index.message('newly-displayed-message'), null, 'An unavailable original timestamp stays unavailable');
 });
 
+test('hydrated message times retain their author and permit only an explicit untyped fallback', () => {
+  const scripts = hydration().map(value => script(enqueue(value)));
+  scripts.push(script(JSON.stringify({ mapping: {
+    user: { message: { id: 'user-message', author: { role: 'user' }, create_time: CREATED } },
+    tool: { message: { id: 'tool-message', role: 'tool', create_time: UPDATED } },
+    unknown: { message: { id: 'unknown-role', role: 'configuration', create_time: UPDATED } },
+    malformed: { message: { id: 'malformed-role', author: { role: {} }, create_time: UPDATED } },
+  } }), 'application/json'));
+  const index = load().createTimestampIndex(documentWith(scripts));
+  assert.equal(iso(index.message('message-one', { role: 'assistant' })), SENT);
+  assert.equal(index.message('message-one', { role: 'user', allowUntyped: true }), null);
+  assert.equal(iso(index.message('user-message', { role: 'user' })), CREATED);
+  assert.equal(index.message('user-message', { role: 'assistant', allowUntyped: true }), null);
+  assert.equal(index.message('tool-message', { role: 'assistant', allowUntyped: true }), null);
+  assert.equal(iso(index.message('tool-message', { role: 'tool' })), UPDATED);
+  assert.equal(index.message('message-two', { role: 'assistant' }), null);
+  assert.equal(iso(index.message('message-two', { role: 'assistant', allowUntyped: true })), CREATED);
+  assert.equal(iso(index.message('message-two')), CREATED, 'The existing exact-ID API remains supported');
+  for (const id of ['unknown-role', 'malformed-role']) {
+    assert.equal(index.message(id, { role: 'assistant', allowUntyped: true }), null, 'An explicit incompatible author is not an untyped message');
+  }
+  assert.equal(index.message('message-one', { role: 'configuration' }), null);
+  assert.equal(index.message('message-one', null), null);
+  const returned = index.message('message-one', { role: 'assistant' });
+  returned.setTime(0);
+  assert.equal(iso(index.message('message-one', { role: 'assistant' })), SENT);
+});
+
+test('timestamp-only corrections keep a known message role while an explicit author correction replaces it', () => {
+  const original = script(JSON.stringify({ message: { id: 'corrected-message', author: { role: 'assistant' }, create_time: SENT } }), 'application/json');
+  const scripts = [original];
+  const index = load().createTimestampIndex(documentWith(scripts));
+  const correction = script(JSON.stringify({ message: { id: 'corrected-message', create_time: CREATED } }), 'application/json');
+  scripts.unshift(correction);
+  assert.equal(index.refresh(), true);
+  assert.equal(iso(index.message('corrected-message', { role: 'assistant' })), CREATED);
+  assert.equal(index.message('corrected-message', { role: 'user', allowUntyped: true }), null);
+  correction.textContent = JSON.stringify({ message: { id: 'corrected-message', role: 'user', create_time: UPDATED } });
+  assert.equal(index.refresh(), true);
+  assert.equal(index.message('corrected-message', { role: 'assistant', allowUntyped: true }), null);
+  assert.equal(iso(index.message('corrected-message', { role: 'user' })), UPDATED);
+  scripts.push(script(JSON.stringify({ message: { id: 'unrelated-message', create_time: CREATED } }), 'application/json'));
+  assert.equal(index.refresh(), true);
+  assert.equal(iso(index.message('corrected-message', { role: 'user' })), UPDATED, 'Reprocessing a stale source cannot change the corrected author');
+});
+
 test('refresh caches unchanged scripts, detects equal-length corrections and returns isolated Date objects', () => {
   const scripts = [script(JSON.stringify({ id: 'chat', title: 'Example', create_time: CREATED, update_time: UPDATED }), 'application/json')];
   const index = load().createTimestampIndex(documentWith(scripts));
@@ -293,6 +339,39 @@ test('bounded Fiber props use explicit message roles and stop before a shared tu
   assert.equal(index.messageAt(node, { ids: ['assistant-answer'], role: 'assistant' }), null, 'An explicit conflicting author overrides an inferred field role');
   component.return = outside;
   assert.equal(index.messageAt(node, { ids: ['outside-root'], role: 'assistant' }), null);
+});
+
+test('passive props reject multiple compatible message identities but deduplicate aliases of one ID', () => {
+  const index = load().createTimestampIndex(documentWith([]));
+  const first = { id: 'first-answer', role: 'assistant', create_time: SENT };
+  const second = { id: 'second-answer', role: 'assistant', create_time: UPDATED };
+  const { node, parent } = messageHost({ messages: [first, second] });
+  const query = { ids: ['first-answer', 'second-answer'], role: 'assistant' };
+  assert.equal(index.messageAt(node, query), null, 'Array order cannot select an original time for ambiguous IDs');
+  node.__reactProps$fixture.messages.reverse();
+  assert.equal(index.messageAt(node, query), null);
+  parent.__reactProps$fixture = { message: first };
+  assert.equal(index.messageAt(node, query), null, 'A less specific source must not override an ambiguous local source');
+  node.__reactProps$fixture.messages = [first, first, { ...first }];
+  assert.equal(iso(index.messageAt(node, query)), SENT, 'Repeated references and records with the same exact ID remain one candidate');
+  node.__reactProps$fixture.messages.push({ ...second, role: 'user' });
+  assert.equal(iso(index.messageAt(node, query)), SENT, 'A different author is not another compatible candidate');
+});
+
+test('an exact local props identity takes priority over broader ancestor Fiber metadata', () => {
+  const index = load().createTimestampIndex(documentWith([]));
+  const first = { id: 'local-answer', author: { role: 'assistant' }, create_time: SENT };
+  const second = { id: 'other-answer', author: { role: 'assistant' }, create_time: UPDATED };
+  const { node } = messageHost();
+  // Attach the Fiber first to reproduce React expando insertion order.
+  node.__reactFiber$fixture = { tag: 5, stateNode: node, memoizedProps: {}, return: {
+    tag: 0, memoizedProps: { messages: [first, second] },
+  } };
+  node.__reactProps$fixture = { message: first };
+  const query = { ids: ['local-answer', 'other-answer'], role: 'assistant' };
+  assert.equal(iso(index.messageAt(node, query)), SENT);
+  delete node.__reactProps$fixture;
+  assert.equal(index.messageAt(node, query), null, 'The broader source alone does not identify the current bubble');
 });
 
 test('passive native metadata never invokes page getters, functions or state stores', () => {
