@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes target the current **0.7.x** development line. Version **0.7.2** is an unsigned development release; Mozilla signing and AMO publication remain separate steps. Users should also keep Firefox up to date.
+Security fixes target the current **0.7.x** development line. Version **1.0.0** is an unsigned development release; Mozilla signing and AMO publication remain separate steps. Users should also keep Firefox up to date.
 
 ## Report a vulnerability
 
@@ -21,9 +21,9 @@ There is no stated response-time guarantee or bug bounty program.
 
 ## Security scope
 
-ChatNoWhatsapp runs only on `https://chatgpt.com/*` and stores local appearance preferences. It must not add remote code, transmit page data outside ChatGPT, weaken CSP or expand permissions without an explicitly reviewed feature and updated disclosures. A bounded, read-only same-origin history request may use a session token in memory to retrieve original message timestamps. The token must never be logged, persisted, forwarded to another domain, or exposed to page scripts.
+ChatNoWhatsapp runs only on `https://chatgpt.com/*` and stores local appearance preferences. It must not add remote code, make network requests, read session credentials or cookies, transmit page data, weaken CSP or expand permissions.
 
-Decorative avatar assignments, processing indicators, locally observed unread activity and native timestamp lookups stay in page memory. They must not create a persistent conversation log or imply that a fictional picture identifies a real contact. Embedded page data must be decoded inertly, with no execution. History reads must be GET-only, same-origin, bounded, and limited to the current conversation. Message-element metadata lookup must be bounded, match the exact message ID and avoid getters and global stores. Only original available times may be displayed; missing values must stay hidden. Typing indicators require native activity signals. Unread counts must come from native metadata or processing completion actually observed while the conversation is unseen; an explicit native zero takes precedence. Initial loading, title/date changes and transient spinner remounts must not create unread activity. Attachment and voice/video shortcuts may invoke only available native site actions.
+Decorative avatar assignments, processing indicators, locally observed unread activity and native timestamp lookups stay in page memory. They must not create a persistent conversation log or imply that a fictional picture identifies a real contact. Embedded page data must be decoded inertly, with no execution. Timestamps must be read locally from the DOM, bounded inert metadata or the original native message menu; no history or session endpoints. Message-element metadata lookup must be bounded, match the exact message ID and avoid getters and global stores. Only original available times may be displayed; missing values must stay hidden. Typing indicators require native activity signals. Unread counts must come from native metadata or processing completion actually observed while the conversation is unseen; an explicit native zero takes precedence. Initial loading, title/date changes and transient spinner remounts must not create unread activity. Attachment and voice/video shortcuts may invoke only available native site actions.
 
 Native icon copies must contain only allowed SVG geometry, without event handlers, foreign objects or external resources. Keep the original target controls and their popup behavior intact.
 

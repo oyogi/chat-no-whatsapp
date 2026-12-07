@@ -1885,3 +1885,63 @@ html[data-cv-active="true"] [data-cv-composer] [data-cv-primary-wrap] {
   max-width: none !important;
   overflow: visible !important;
 }
+
+/* Rich messages: native DIL and Markdown tables were laid out against the
+   full transcript (100cqw and negative gutters). Use the bubble's width
+   instead and keep the native table viewport as the only scroll container. */
+html[data-cv-active="true"] :is([data-cv-message], [data-cv-stream]) :is([data-dil-response], [data-d-component="table"], [data-markdown-table], [data-d-table-viewport], [data-horizontal-scroll]):has(table) {
+  --table-thread-content-width: 100%;
+  --table-thread-gutter: 0px;
+  --table-inline-gutter-start: 0px;
+  --table-inline-gutter-end: 0px;
+  --table-inline-content-end: 0px;
+  --w-box-gutter-inline-start: 0px;
+  --w-box-gutter-inline-end: 0px;
+  --thread-wide-block-inline-shift: 0px;
+  --thread-content-margin: 0px;
+  box-sizing: border-box !important;
+  min-inline-size: 0 !important;
+  max-inline-size: 100% !important;
+  inline-size: 100% !important;
+  margin-inline: 0 !important;
+  padding-inline: 0 !important;
+  translate: none !important;
+}
+html[data-cv-active="true"] :is([data-cv-message], [data-cv-stream]) :is([data-d-table-viewport], [data-horizontal-scroll]):has(table) {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  overscroll-behavior-inline: contain;
+  scroll-padding-inline: 0 !important;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cv-border) transparent;
+}
+html[data-cv-active="true"] :is([data-cv-message], [data-cv-stream]) :is([data-d-table-viewport], [data-horizontal-scroll]):has(table) > :not(table) {
+  box-sizing: border-box;
+  margin-inline: 0 !important;
+  padding-inline: 0 !important;
+  min-inline-size: 0 !important;
+  max-inline-size: 100% !important;
+  inline-size: 100% !important;
+  translate: none !important;
+}
+html[data-cv-active="true"] :is([data-cv-message], [data-cv-stream]) :is([data-d-table-viewport], [data-horizontal-scroll]) table {
+  display: table !important;
+  table-layout: auto;
+  inline-size: 100% !important;
+  min-inline-size: 0 !important;
+  max-inline-size: none !important;
+  margin-inline: 0 !important;
+}
+html[data-cv-active="true"] :is([data-cv-message], [data-cv-stream]) :is([data-d-table-viewport], [data-horizontal-scroll]) :is(th, td) {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+html[data-cv-active="true"] :is([data-cv-message], [data-cv-stream]) table:not(:is([data-d-table-viewport], [data-horizontal-scroll]) table) {
+  box-sizing: border-box;
+  display: block;
+  max-inline-size: 100% !important;
+  min-inline-size: 0 !important;
+  margin-inline: 0 !important;
+  overflow-x: auto !important;
+  overscroll-behavior-inline: contain;
+}

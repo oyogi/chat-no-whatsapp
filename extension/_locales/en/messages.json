@@ -144,7 +144,7 @@
     "message": "Search conversations"
   },
   "tabAppearanceHint": {
-    "message": "While the theme is enabled, the tab uses the WhatsApp title and green phone icon. The address stays chatgpt.com."
+    "message": "While the theme is enabled, the tab identifies ChatGPT and ChatNoWhatsapp, using an original green messenger icon. The address stays chatgpt.com."
   },
   "nativeTime": {
     "message": "Original timestamp: {time}"

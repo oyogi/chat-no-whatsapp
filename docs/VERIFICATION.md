@@ -1,3 +1,15 @@
+# Validação da versão 1.0.0
+
+- Replay local de HTML fornecido, com scripts do site e requisições externas bloqueados: três tabelas DIL que ultrapassavam o balão ficaram dentro da mensagem após aplicar o CSS corrigido.
+- Fixture sintética em Chromium: larguras de 1366, 768 e 390 px; a tabela larga permanece dentro do balão e rola horizontalmente em seu viewport.
+- Fixture sintética: abrir o menu nativo de uma resposta revela 13:05, que é mostrado sem inventar uma data. Nenhum erro JavaScript observado.
+- Verificações locais: sintaxe JavaScript, manifesto, integridade ZIP e ausência de chamadas de rede ou endpoints de sessão no código da extensão. Fundo e 19 vetores de interface preservados byte a byte ou por comparação de paths.
+- O pacote permanece sem assinatura. Não houve teste com conta autenticada nem submissão à AMO. Direitos de terceiros ainda não verificados.
+
+A suíte do CI inclui regressões para esses cenários. Os relatórios históricos abaixo correspondem a versões anteriores.
+
+---
+
 # Validação da versão 0.7.4
 
 - Teste local focalizado em Chromium com DOM sintético, sem conexão a uma conta do ChatGPT: menu nativo de mensagem aberto via ArrowDown; horário de texto 13:05 exibido no balão sem data inventada; menu de ações de chat aberto; popover nativo da lateral com fundo opaco.

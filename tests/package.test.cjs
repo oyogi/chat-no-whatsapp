@@ -41,19 +41,13 @@ test("all manifest entrypoints and icons are packaged local files", () => {
   }
 });
 
-test("extension source is readable, parseable, and limits network reads to ChatGPT timestamps", () => {
+test("extension source is readable, parseable, and does not access network or session credentials", () => {
   const scripts = ["shared.js", "icons.js", "metadata.js", "content.js", "background.js", "popup/popup.js"];
   for (const entry of scripts) {
     const code = fs.readFileSync(path.join(ext, entry), "utf8");
     assert.doesNotThrow(() => new vm.Script(code, {filename: entry}));
-    assert.doesNotMatch(code, /\b(?:XMLHttpRequest|WebSocket|sendBeacon|eval)\s*\(/, entry);
-    if (entry !== "content.js") assert.doesNotMatch(code, /\bfetch\s*\(/, entry);
-    else {
-      assert.match(code, /fetch\(path, \{method: "GET", credentials: "include"/);
-      assert.match(code, /fetch\("\/api\/auth\/session", \{method: "GET", credentials: "include"/);
-      assert.match(code, /\/backend-api\/conversations\/\$\{encodeURIComponent\(route\)\}/);
-      assert.match(code, /\/backend-api\/conversation\/\$\{encodeURIComponent\(route\)\}/);
-    }
+    assert.doesNotMatch(code, /\b(?:fetch|XMLHttpRequest|WebSocket|sendBeacon|eval)\s*\(/, entry);
+    assert.doesNotMatch(code, /accessToken|\/api\/auth\/session|Authorization|\/backend-api\/conversation/, entry);
     assert.doesNotMatch(code, /(?:innerHTML|outerHTML)\s*=|insertAdjacentHTML|new\s+Function\s*\(/, entry);
     assert.doesNotMatch(code, /document\.cookie|localStorage|sessionStorage|indexedDB/, entry);
   }

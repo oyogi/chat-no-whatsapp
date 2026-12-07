@@ -2,6 +2,19 @@
 
 Notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.0.0 — 2026-12-07
+
+### Fixed
+
+- Contain rich DIL and Markdown tables within their message bubbles, with independent horizontal scrolling at narrow widths.
+- Recover original clocks from local metadata and native menus without history or session API requests; retain confirmed clocks in memory when returning to a conversation.
+
+### Changed
+
+- Use the project's original green icon as the favicon and identify the tab as ChatGPT · ChatNoWhatsapp.
+- Remove the official wordmark and favicon, retaining the requested interface vectors and wallpaper.
+- Update the no-network security contract, privacy documentation and publication checklist. Redistribution rights for third-party artwork remain unresolved.
+
 ## 0.7.4 — 2026-12-07
 
 ### Fixed

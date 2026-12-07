@@ -27,7 +27,7 @@ async function loadFixture(page, name = 'classic-chat', options = {}) {
     }
     const assetName = path.basename(url.pathname);
     const localAsset = path.join(extension, 'assets', assetName);
-    if (/^(?:wallpaper\.svg|whatsapp-tab\.webp|chat-avatars\.png|icon(?:-\d+)?\.(?:svg|png))$/.test(assetName) && fs.existsSync(localAsset)) {
+    if (/^(?:wallpaper\.svg|combined-icon\.svg|chat-avatars\.png|icon(?:-\d+)?\.(?:svg|png))$/.test(assetName) && fs.existsSync(localAsset)) {
       const contentType = assetName.endsWith('.svg') ? 'image/svg+xml' : assetName.endsWith('.webp') ? 'image/webp' : 'image/png';
       return route.fulfill({ status: 200, path: localAsset, contentType });
     }
@@ -437,13 +437,13 @@ test('lifecycle: native removal of owned chrome and root markers repairs once an
   await expect(page.locator('[data-cv-owned]')).toHaveCount(0);
 });
 
-test('enabled theme always masks the tab and restores the latest native SPA title and icon', async ({ page }) => {
+test('enabled theme identifies ChatGPT in the tab and restores the latest native SPA title and icon', async ({ page }) => {
   await loadFixture(page);
   expect(await page.evaluate(() => window.__nativeMetadata.title)).toBe('Weekend project – ChatGPT');
-  await expect(page).toHaveTitle('WhatsApp');
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /__chatveil-extension\/assets\/whatsapp-tab\.webp$/);
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('type', 'image/webp');
-  await expect(page.locator('.cv-sidebar-heading h2')).toHaveText('WhatsApp');
+  await expect(page).toHaveTitle('ChatGPT · ChatNoWhatsapp');
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /__chatveil-extension\/assets\/combined-icon\.svg$/);
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('type', 'image/svg+xml');
+  await expect(page.locator('.cv-sidebar-heading h2')).toHaveText('ChatGPT');
   await expect(page.locator('.cv-contact small')).toHaveCount(0);
   await page.evaluate(() => {
     history.pushState({}, '', '/c/new-native-topic');
@@ -451,15 +451,15 @@ test('enabled theme always masks the tab and restores the latest native SPA titl
     // A page may update only href, leaving its existing type/sizes unchanged.
     document.querySelector('link[rel="icon"]').setAttribute('href', '/next-icon.png');
   });
-  await expect(page).toHaveTitle('WhatsApp');
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /whatsapp-tab\.webp$/);
+  await expect(page).toHaveTitle('ChatGPT · ChatNoWhatsapp');
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /combined-icon\.svg$/);
   await preferences(page, { enabled: false });
   await expect(page).toHaveTitle('New native topic – ChatGPT');
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/next-icon.png');
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('type', 'image/png');
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('sizes', '32x32');
   await preferences(page, { enabled: true });
-  await expect(page).toHaveTitle('WhatsApp');
+  await expect(page).toHaveTitle('ChatGPT · ChatNoWhatsapp');
   await preferences(page, { enabled: false });
   await expect(page).toHaveTitle('New native topic – ChatGPT');
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/next-icon.png');
@@ -469,7 +469,7 @@ test('temporary tab icon is removed when the native page had no icon', async ({ 
   await loadFixture(page, 'work-home');
   expect(await page.evaluate(() => window.__nativeMetadata.icons.length)).toBe(0);
   await expect(page.locator('link[rel~="icon"]')).toHaveCount(1);
-  await expect(page.locator('link[rel~="icon"]')).toHaveAttribute('href', /whatsapp-tab\.webp$/);
+  await expect(page.locator('link[rel~="icon"]')).toHaveAttribute('href', /combined-icon\.svg$/);
   await preferences(page, { enabled: false });
   await expect(page.locator('link[rel~="icon"]')).toHaveCount(0);
   await expect(page).toHaveTitle('ChatGPT');
@@ -877,16 +877,12 @@ test('reference icons stay transparent and bottom-aligned in a multiline compose
   await page.screenshot({ path: testInfo.outputPath('multiline-composer-dark.png'), fullPage: true });
 });
 
-test('v0.6: reference wordmark, search surface and filter weight retain their measured geometry', async ({ page }) => {
+test('reference heading, search surface and filter weight retain their measured geometry', async ({ page }) => {
   await loadFixture(page, 'work-thread', { settings: { colorScheme: 'dark' } });
-  const wordmark = page.locator('.cv-sidebar-heading svg.cv-wordmark');
-  await expect(wordmark).toBeVisible();
-  await expect(wordmark).toHaveAttribute('viewBox', '0 0 104 28');
-  await expect(wordmark.locator('path')).toHaveCount(1);
-  const bounds = await wordmark.boundingBox();
-  expect(bounds.width).toBeCloseTo(104, 1);
-  expect(bounds.height).toBeCloseTo(28, 1);
-  await expect(page.locator('.cv-sidebar-heading').getByRole('heading', { name: 'WhatsApp', exact: true })).toHaveCount(1);
+  const heading = page.locator('.cv-sidebar-heading h2');
+  await expect(heading).toBeVisible();
+  await expect(heading).toHaveText('ChatGPT');
+  await expect(page.locator('.cv-sidebar-heading svg.cv-wordmark')).toHaveCount(0);
   await expect(page.locator('.cv-search')).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.1)');
   const weights = await page.locator('.cv-filter').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).fontWeight));
   expect(weights.length).toBeGreaterThan(1);
@@ -2423,50 +2419,32 @@ test('header voice action delegates once to the native control and Send to Stop 
 });
 
 
-test('SPA navigation preserves the theme while main disappears and displays exact history times', async ({page}) => {
-  // Only this synthetic test needs read-only same-origin history requests.
-  // All other fixture cases retain the strict connect-src 'none' policy.
-  const html = fs.readFileSync(path.join(__dirname, 'fixtures/work-thread.html'), 'utf8')
-    .replace("connect-src 'none'", "connect-src 'self'");
-  await loadFixture(page, 'work-thread', {html});
+test('SPA navigation preserves the theme and exact local times without history or session requests', async ({page}) => {
+  const requests = [];
+  page.on('request', req => {
+    if (/\/(?:backend-api|api)\//.test(new URL(req.url()).pathname)) requests.push(req.url());
+  });
+  await loadFixture(page, 'work-thread');
   const first = 'b9d33108-c090-4317-a901-ac7bb40ad09a';
   const second = 'd43355e1-5bd2-40bf-a022-17cf909d1c6f';
-  const fetches = [];
-  await page.route('**/backend-api/conversations/**', route => {
-    const url = new URL(route.request().url());
-    fetches.push(url.pathname);
-    const old = url.pathname.includes(first);
-    const prefix = old ? 'first' : 'second';
-    return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({
-      messages: [
-        {id: `${prefix}-user`, author: {role: 'user'}, create_time: old ? 1700000000 : 1720000000},
-        {id: `${prefix}-assistant`, author: {role: 'assistant'}, create_time: old ? 1700000100 : 1720000100},
-      ], page_info: {has_previous_page: false},
-    })});
-  });
   await page.evaluate(id => {
-    history.pushState({}, '', `/c/${id}`);
-    document.querySelector('[data-user-message-bubble]').parentElement.setAttribute('data-chatgpt-search-message-ids', 'first-user');
-    document.querySelector('[data-chatgpt-assistant-response]').setAttribute('data-chatgpt-search-message-ids', 'first-assistant');
+    history.pushState({}, '', '/c/' + id);
+    document.querySelector('[data-chatgpt-assistant-response]').setAttribute('data-created-at', '2023-11-14T22:15:00.000Z');
   }, first);
   await expect(page.locator('[data-cv-message="assistant"] .cv-message-time:not([hidden])').first()).toHaveAttribute('datetime', '2023-11-14T22:15:00.000Z');
-  await page.evaluate(id => { history.pushState({}, '', `/c/${id}`); document.querySelector('main').remove(); }, second);
+  await page.evaluate(id => { history.pushState({}, '', '/c/' + id); document.querySelector('main').remove(); }, second);
   await page.waitForTimeout(350);
   await expect(page.locator('html')).toHaveAttribute('data-cv-active', 'true');
   await page.evaluate(() => {
-    document.body.insertAdjacentHTML('beforeend', `
-      <main data-app-shell-main-surface="browser"><div data-virtualized-turn>
-      <div data-chatgpt-search-message-ids="second-user"><div data-user-message-bubble="true"><p>Second prompt</p></div></div>
-      <div data-chatgpt-assistant-response data-chatgpt-search-message-ids="second-assistant"><p>Second response</p></div>
-      </div><form><div data-composer-markdown contenteditable="true"></div><button type="submit">Send</button></form></main>`);
+    document.body.insertAdjacentHTML('beforeend', '<main data-app-shell-main-surface="browser"><div data-virtualized-turn><div data-chatgpt-assistant-response data-chatgpt-search-message-ids="second-assistant" data-created-at="2024-07-03T09:48:20.000Z"><p>Second response</p></div></div><form><div data-composer-markdown contenteditable="true"></div><button type="submit">Send</button></form></main>');
   });
   await expect(page.locator('[data-cv-message="assistant"] .cv-message-time:not([hidden])')).toHaveAttribute('datetime', '2024-07-03T09:48:20.000Z');
-  await expect(page.locator('html')).toHaveAttribute('data-cv-active', 'true');
   await expect(page.locator('.cv-chat-header')).toHaveCount(1);
-  expect(fetches).toEqual([`/backend-api/conversations/${first}`, `/backend-api/conversations/${second}`]);
+  expect(requests).toEqual([]);
   await page.evaluate(() => { history.pushState({}, '', '/auth/login'); document.body.append(document.createElement('div')); });
   await expect(page.locator('html')).not.toHaveAttribute('data-cv-active', 'true');
 });
+
 
 
 test('v0.7.3: route-only navigation, overlapping surfaces and a delayed remount preserve the active theme', async ({ page }) => {
@@ -2623,4 +2601,35 @@ test('v0.7.4: only long composer text scrolls; narrow native button wrappers can
   expect(measured.wrapperWidth).toBeGreaterThanOrEqual(40);
   expect(measured.sendWidth).toBe(40);
   expect(measured.sendHeight).toBe(40);
+});
+
+test('v1.0: rich tables stay inside the message and scroll independently on wide and narrow screens', async ({page}) => {
+  await loadFixture(page, 'work-thread');
+  await page.evaluate(() => {
+    const message = document.querySelector('[data-chatgpt-assistant-response]');
+    const wrapper = document.createElement('div');
+    wrapper.setAttribute('data-d-component', 'table');
+    wrapper.style.cssText = 'width: calc(100% + 236px); margin-inline: -118px;';
+    const viewport = document.createElement('div');
+    viewport.setAttribute('data-d-table-viewport', '');
+    viewport.style.cssText = 'width: 100%; padding-inline: 118px;';
+    const table = document.createElement('table');
+    table.style.minWidth = '1800px';
+    const row = table.insertRow();
+    for(let i=0;i<12;i++) row.insertCell().textContent = 'Wide synthetic column ' + i;
+    viewport.append(table);
+    wrapper.append(viewport);
+    message.append(wrapper);
+  });
+  for (const width of [1366,768,390]) {
+    await page.setViewportSize({width,height:850});
+    const viewport = page.locator('[data-d-table-viewport]').last();
+    await expect(viewport).toBeVisible();
+    await expect.poll(() => viewport.evaluate(node => {
+      const bubble=node.closest('[data-cv-message]');
+      if(!bubble)return false;
+      const a=node.getBoundingClientRect(), b=bubble.getBoundingClientRect();
+      return a.left>=b.left-2 && a.right<=b.right+2 && getComputedStyle(node).overflowX==='auto';
+    })).toBe(true);
+  }
 });

@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 (() => {
   "use strict";
-  // Content scripts run in Firefox's isolated world. No page-message bridge,
-  // third-party requests, or persistent conversation data. A bounded same-origin
-  // read can retrieve original timestamps from ChatGPT's own history endpoint.
+  // Content scripts run in Firefox's isolated world. The theme reads local
+  // page metadata and native message menus only; it makes no network requests
+  // and never reads authentication credentials.
   const api = globalThis.ChatVeilSettings;
   if (!api || globalThis.__chatveilController) return;
   globalThis.__chatveilController = true;
@@ -17,8 +17,8 @@
   const USER_MESSAGE = '[data-message-author-role="user"], [data-user-message-bubble="true"]';
   const ASSISTANT_MESSAGE = '[data-message-author-role="assistant"], [data-chatgpt-assistant-response]';
   const MESSAGE = `${USER_MESSAGE}, ${ASSISTANT_MESSAGE}`;
-  const TAB_TITLE = "WhatsApp";
-  const TAB_ICON = "assets/whatsapp-tab.webp";
+  const TAB_TITLE = "ChatGPT · ChatNoWhatsapp";
+  const TAB_ICON = "assets/combined-icon.svg";
   const DIALOG = '[role="dialog"], [role="alertdialog"]';
   const MAIN_SURFACE = "[data-app-shell-main-surface], main, [role=main]";
   const visibleSurface = node => node.isConnected && !node.closest(`${DIALOG}, [hidden], [aria-hidden="true"]`) &&
@@ -87,11 +87,6 @@
   let query = "";
   let category = "all";
   let storageRevision = 0;
-  let historyRoute = null;
-  let historyAbort = null;
-  let historyLoading = false;
-  let historyFetchedAt = 0;
-  let historyHasTimes = false;
   let themeLatched = false;
   let healthTimer = null;
   let observedHead = null;
@@ -452,7 +447,7 @@
     for (const item of menu.querySelectorAll('div, span, time, [role="menuitem"]')) {
       const action = item.closest('[role="menuitem"], button, a');
       if (item.children.length || (action && !action.matches('[aria-disabled="true"], [disabled], [data-disabled]'))) continue;
-      const label = item.textContent.trim();
+      const label = (item.getAttribute("aria-label") || item.textContent).trim();
       if (!label || label.length > 100) continue;
       const match = /\b(\d{1,2}):(\d{2})(?:\s*(am|pm))?\b/i.exec(label);
       if (!match || /\b(?:retry|again|branch|novamente|ramifica|copiar|copy)\b/i.test(label)) continue;
@@ -856,11 +851,8 @@
     const target = sidebar.querySelector("[data-sidebar-navigation-root]") || sidebar;
     sidebarTools = own(element("div", "cv-sidebar-tools"));
     const heading = element("div", "cv-sidebar-heading");
-    const wordmark = icon("wordmark");
-    wordmark.classList.add("cv-wordmark");
-    const title = element("h2");
-    title.setAttribute("aria-label", "WhatsApp");
-    title.append(element("span", "cv-visually-hidden", "WhatsApp"), wordmark);
+    const title = element("h2", "", "ChatGPT");
+    title.title = "ChatNoWhatsapp";
     heading.append(title);
     const actions = element("div", "cv-header-actions");
     actions.append(menuButton("app"), newChatLink(), button("close", t("closeSidebar"), () => setSidebar(false), "cv-sidebar-close"));
@@ -1746,7 +1738,7 @@
     tabState.appliedTitle = TAB_TITLE;
     const iconURL = browser.runtime.getURL(TAB_ICON);
     const icons = [...document.head.querySelectorAll('link[rel~="icon"]')].filter((link) => link !== tabState.extraIcon);
-    const applied = {href: iconURL, type: "image/webp", sizes: "any"};
+    const applied = {href: iconURL, type: "image/svg+xml", sizes: "any"};
     for (const link of icons) {
       if (!tabState.icons.has(link)) tabState.icons.set(link, {href: link.getAttribute("href"), type: link.getAttribute("type"), sizes: link.getAttribute("sizes")});
       const saved = tabState.icons.get(link);
@@ -1762,7 +1754,7 @@
     if (!icons.length && !tabState.extraIcon?.isConnected) {
       const link = document.createElement("link");
       link.rel = "icon";
-      link.type = "image/webp";
+      link.type = "image/svg+xml";
       link.href = iconURL;
       link.setAttribute("data-cv-owned", "");
       tabState.extraIcon = link;
@@ -1777,7 +1769,7 @@
     observedHead = null;
     if (document.title === tabState.appliedTitle) document.title = tabState.title;
     const iconURL = browser.runtime.getURL(TAB_ICON);
-    const applied = {href: iconURL, type: "image/webp", sizes: "any"};
+    const applied = {href: iconURL, type: "image/svg+xml", sizes: "any"};
     for (const [link, saved] of tabState.icons) {
       if (!link.isConnected) continue;
       for (const [name, value] of Object.entries(saved)) {
@@ -1800,11 +1792,6 @@
     calendarTimer = null;
     clearTimeout(activityTimer);
     activityTimer = null;
-    if (!preserveActivity) {
-      historyAbort?.abort();
-      historyAbort = null;
-      historyLoading = false;
-    }
     restoreTab();
     closeMenu();
     clearNativeAction();
@@ -1848,7 +1835,8 @@
     }
     const routeChanged = currentRoute !== location.pathname;
     if (routeChanged) {
-      menuTimes.clear();
+      // Keys include the route, role and message identity. Keep confirmed
+      // menu clocks for a return to the same chat, in memory only.
       currentRoute = location.pathname; summaryVisible = false;
       clearTimeout(clockRetryTimer); clockRetryTimer = null;
       closeMenu(); closeEmoji(); closeConversationSearch(); clearNativeAction();
@@ -1902,7 +1890,6 @@
     }
     appearance();
     timestamps?.refresh();
-    void startHistoryLookup();
     decorate();
     filterChats();
     decorateHeaderActions();
@@ -1944,86 +1931,6 @@
 
   function stopHealthCheck() { clearInterval(healthTimer); healthTimer = null; }
 
-  function historyConversationId() {
-    return /^\/c\/([0-9a-f]{8}-[0-9a-f-]{27,})(?:\/|$)/iu.exec(location.pathname)?.[1] || null;
-  }
-
-  async function fetchHistoryPage(route, before, signal, token) {
-    const path = `/backend-api/conversations/${encodeURIComponent(route)}?include_has_versions=true&num_turns=100${before ? `&before=${encodeURIComponent(before)}` : ""}`;
-    const headers = {Accept: "application/json"};
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const response = await fetch(path, {method: "GET", credentials: "include", cache: "no-store", headers, signal});
-    if (!response.ok) return {status: response.status, data: null};
-    const bytes = Number(response.headers.get("content-length") || 0);
-    if (bytes > 16_000_000) return {status: 413, data: null};
-    const data = await response.json();
-    return {status: 200, data};
-  }
-
-  async function fetchLegacyHistory(route, signal, token) {
-    const headers = {Accept: "application/json"};
-    if (token) headers.Authorization = `Bearer ${token}`;
-    const response = await fetch(`/backend-api/conversation/${encodeURIComponent(route)}`, {method: "GET", credentials: "include", cache: "no-store", headers, signal});
-    if (!response.ok || Number(response.headers.get("content-length") || 0) > 16_000_000) return null;
-    return response.json();
-  }
-
-  async function startHistoryLookup() {
-    const route = historyConversationId();
-    if (historyRoute !== route) {
-      historyAbort?.abort(); historyAbort = null;
-      historyLoading = false;
-      historyRoute = route;
-      historyFetchedAt = 0;
-      historyHasTimes = false;
-    }
-    if (!route || historyLoading || (historyHasTimes && Date.now() - historyFetchedAt < 60_000) ||
-      Date.now() - historyFetchedAt < 15_000) return;
-    historyFetchedAt = Date.now();
-    historyLoading = true;
-    const controller = new AbortController();
-    historyAbort = controller;
-    try {
-      let token = null;
-      let response = await fetchHistoryPage(route, null, controller.signal, token);
-      let fallback = null;
-      if (!response.data) fallback = await fetchLegacyHistory(route, controller.signal, token);
-      // Some ChatGPT sessions require a bearer token even for an otherwise
-      // valid same-origin read. Keep it in this async call only; never store it.
-      if (!response.data && !fallback && [401, 403, 404].includes(response.status)) {
-        const session = await fetch("/api/auth/session", {method: "GET", credentials: "include", cache: "no-store", signal: controller.signal});
-        if (session.ok && Number(session.headers.get("content-length") || 0) < 100_000) {
-          const data = await session.json();
-          if (typeof data?.accessToken === "string" && data.accessToken.length < 10_000) token = data.accessToken;
-        }
-        if (token) {
-          response = await fetchHistoryPage(route, null, controller.signal, token);
-          if (!response.data) fallback = await fetchLegacyHistory(route, controller.signal, token);
-        }
-      }
-      let imported = 0;
-      if (response.data) {
-        let page = response.data;
-        const cursors = new Set();
-        for (let count = 0; count < 10 && page && !controller.signal.aborted; count++) {
-          imported += timestamps?.ingestConversation(route, page) || 0;
-          const paging = page.page_info;
-          if (!paging?.has_previous_page || typeof paging.start_cursor !== "string" || cursors.has(paging.start_cursor)) break;
-          cursors.add(paging.start_cursor);
-          const older = await fetchHistoryPage(route, paging.start_cursor, controller.signal, token);
-          page = older.data;
-        }
-      } else if (fallback) imported = timestamps?.ingestConversation(route, fallback) || 0;
-      if (!controller.signal.aborted && historyRoute === route) {
-        historyHasTimes = imported > 0;
-        if (imported > 0) schedule();
-      }
-    } catch { /* Missing permissions, network problems and unsupported history formats leave timestamps absent. */ }
-    finally {
-      if (historyAbort === controller) { historyAbort = null; historyLoading = false; }
-    }
-  }
-
   function metadataChanged(record) {
     const candidates = [record.target, ...record.addedNodes || []];
     return candidates.some(node => {
@@ -2054,6 +1961,9 @@
         continue;
       }
       if (metadataChanged(record)) { schedule(); break; }
+      // Native menu clocks may be mounted lazily or updated as text only.
+      if (target?.closest('[role="menu"], [data-native-menu-surface]') &&
+          ["childList", "characterData"].includes(record.type)) { schedule(); break; }
       if (target?.closest("head")) continue;
       if (activeMenu && ["characterData", "childList"].includes(record.type)) {
         const referencedLabel = [...activeMenu.menu.querySelectorAll(".cv-native-action")].some(item => {

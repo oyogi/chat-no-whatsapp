@@ -1,12 +1,12 @@
 # Política de privacidade / Privacy policy
 
-Vigência / Effective date: **2026-12-07**. Aplica-se ao / Applies to **ChatNoWhatsapp 0.7.4**.
+Vigência / Effective date: **2026-12-07**. Aplica-se ao / Applies to **ChatNoWhatsapp 1.0.0**.
 
 ## Português
 
 ### O que a extensão faz
 
-ChatNoWhatsapp modifica localmente a apresentação de `chatgpt.com`. Para isso, acessa o DOM da página, identifica mensagens e controles e usa títulos e categorias já presentes na navegação para os filtros laterais. Os atalhos acionam funções existentes no site. Enquanto o tema está ativo, a aba recebe automaticamente o título WhatsApp e seu favicon, e a barra lateral usa esse nome. O conteúdo continua no navegador e não é enviado pela extensão a servidores, ao desenvolvedor ou a terceiros.
+ChatNoWhatsapp modifica localmente a apresentação de `chatgpt.com`. Para isso, acessa o DOM da página, identifica mensagens e controles e usa títulos e categorias já presentes na navegação para os filtros laterais. Os atalhos acionam funções existentes no site. Enquanto o tema está ativo, a aba identifica ChatGPT e ChatNoWhatsapp com um ícone original; a barra lateral identifica ChatGPT. O conteúdo continua no navegador e não é enviado pela extensão a servidores, ao desenvolvedor ou a terceiros.
 
 ### Preferências locais
 
@@ -40,7 +40,7 @@ Mudanças materiais nesta política acompanharão uma versão identificada da ex
 
 ### What the extension does
 
-ChatNoWhatsapp changes the presentation of `chatgpt.com` locally. It accesses the page DOM, identifies messages and controls, and uses titles and categories already present in the navigation for sidebar filtering. Shortcuts invoke existing site functions. While the theme is active, the tab automatically receives the WhatsApp title and favicon, and the sidebar uses that name. This content stays in the browser and is not sent by the extension to servers, the developer or third parties.
+ChatNoWhatsapp changes the presentation of `chatgpt.com` locally. It accesses the page DOM, identifies messages and controls, and uses titles and categories already present in the navigation for sidebar filtering. Shortcuts invoke existing site functions. While the theme is active, the tab identifies ChatGPT and ChatNoWhatsapp with an original icon; the sidebar identifies ChatGPT. This content stays in the browser and is not sent by the extension to servers, the developer or third parties.
 
 ### Local preferences
 
@@ -58,7 +58,7 @@ The emoji picker inserts symbols into the existing editor. The clip and conditio
 
 ### Network and third parties
 
-ChatNoWhatsapp has no backend, telemetry, advertising, tracking, analytics SDKs or remote code. It does not make ChatGPT or WhatsApp API requests. Avatars, wallpaper and favicon are bundled and loaded locally without contacting image services or WhatsApp during use. It does not share data or sell information.
+ChatNoWhatsapp has no backend, telemetry, advertising, tracking, analytics SDKs or remote code. The extension makes no network requests. Avatars, wallpaper and favicon are bundled and loaded locally without contacting image services or WhatsApp during use. It does not share data or sell information.
 
 The ChatGPT website still sends and receives data as part of its normal operation. OpenAI's policies govern that service's processing of messages. Changing the appearance does not turn the service into WhatsApp or add end-to-end encryption.
 

@@ -47,7 +47,7 @@ test('original hydration times attach only to exact chats, and late exact messag
     if (url.origin !== 'https://chatgpt.com') return route.abort();
     if (request.resourceType() === 'document') return route.fulfill({ status: 200, contentType: 'text/html', body: fixture });
     const name = path.basename(url.pathname);
-    if (['wallpaper.svg', 'whatsapp-tab.webp', 'chat-avatars.png'].includes(name)) {
+    if (['wallpaper.svg', 'combined-icon.svg', 'chat-avatars.png'].includes(name)) {
       return route.fulfill({ status: 200, path: path.join(extension, 'assets', name), contentType: name.endsWith('.svg') ? 'image/svg+xml' : name.endsWith('.webp') ? 'image/webp' : 'image/png' });
     }
     return route.abort();
