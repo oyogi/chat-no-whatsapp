@@ -1,12 +1,12 @@
 # Política de privacidade / Privacy policy
 
-Vigência / Effective date: **2026-12-06**. Aplica-se ao / Applies to **ChatVeil 0.1.0**.
+Vigência / Effective date: **2026-12-06**. Aplica-se ao / Applies to **ChatNoWhatsapp 0.2.0**.
 
 ## Português
 
 ### O que a extensão faz
 
-ChatVeil modifica localmente a apresentação de `chatgpt.com`. Para isso, acessa o DOM da página, identifica mensagens e controles e usa títulos de conversas já visíveis para o filtro lateral. O conteúdo continua no navegador e não é enviado pela extensão a servidores, ao desenvolvedor ou a terceiros.
+ChatNoWhatsapp modifica localmente a apresentação de `chatgpt.com`. Para isso, acessa o DOM da página, identifica mensagens e controles e usa títulos e categorias já presentes na navegação para os filtros laterais. Os atalhos acionam funções existentes no site. O conteúdo continua no navegador e não é enviado pela extensão a servidores, ao desenvolvedor ou a terceiros.
 
 ### Preferências locais
 
@@ -14,7 +14,7 @@ A extensão guarda apenas suas preferências no `browser.storage.local`, como at
 
 ### Rede e terceiros
 
-ChatVeil não possui backend, telemetria, publicidade, rastreamento, SDKs de análise nem código remoto. Não realiza requisições para APIs de ChatGPT ou WhatsApp. Não compartilha dados e não vende informações.
+ChatNoWhatsapp não possui backend, telemetria, publicidade, rastreamento, SDKs de análise nem código remoto. Não realiza requisições para APIs de ChatGPT ou WhatsApp. Não compartilha dados e não vende informações.
 
 O próprio site ChatGPT continua enviando e recebendo dados para funcionar. O processamento das mensagens pelo serviço é regido pelas políticas da OpenAI, não por esta política. Alterar a aparência não torna o serviço WhatsApp nem acrescenta criptografia de ponta a ponta.
 
@@ -30,7 +30,7 @@ Mudanças materiais nesta política acompanharão uma versão identificada da ex
 
 ### What the extension does
 
-ChatVeil changes the presentation of `chatgpt.com` locally. It accesses the page DOM, identifies messages and controls, and uses already visible conversation titles for sidebar filtering. This content stays in the browser and is not sent by the extension to servers, the developer or third parties.
+ChatNoWhatsapp changes the presentation of `chatgpt.com` locally. It accesses the page DOM, identifies messages and controls, and uses titles and categories already present in the navigation for sidebar filtering. Shortcuts invoke existing site functions. This content stays in the browser and is not sent by the extension to servers, the developer or third parties.
 
 ### Local preferences
 
@@ -38,7 +38,7 @@ The extension only stores preferences in `browser.storage.local`, such as activa
 
 ### Network and third parties
 
-ChatVeil has no backend, telemetry, advertising, tracking, analytics SDKs or remote code. It does not make ChatGPT or WhatsApp API requests, share data or sell information.
+ChatNoWhatsapp has no backend, telemetry, advertising, tracking, analytics SDKs or remote code. It does not make ChatGPT or WhatsApp API requests, share data or sell information.
 
 The ChatGPT website still sends and receives data as part of its normal operation. OpenAI's policies govern that service's processing of messages. Changing the appearance does not turn the service into WhatsApp or add end-to-end encryption.
 

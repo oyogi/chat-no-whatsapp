@@ -1,6 +1,6 @@
 # Publicação no Firefox Add-ons
 
-Este documento prepara a submissão do **ChatVeil 0.1.0**. Ele não comprova publicação, assinatura, aprovação da Mozilla ou testes em uma conta real do ChatGPT.
+Este documento prepara a submissão do **ChatNoWhatsapp 0.2.0**. Ele não comprova publicação, assinatura, aprovação da Mozilla ou testes em uma conta real do ChatGPT.
 
 ## Escopo da versão
 
@@ -10,6 +10,8 @@ Este documento prepara a submissão do **ChatVeil 0.1.0**. Ele não comprova pub
 - `browser_specific_settings.gecko.data_collection_permissions.required` definido como `["none"]`.
 - Código e ativos incluídos no pacote, sem minificação, backend ou bibliotecas de execução.
 - Nome e ícone próprios; nenhuma afiliação com OpenAI, WhatsApp ou Meta.
+- Tema escuro como padrão de novas instalações; preferências existentes preservadas.
+- Barra lateral e filtros ligados aos itens reais do site, fundo desenhado para o projeto e controles nativos preservados.
 
 O mínimo 140 permite usar o mecanismo integrado de declaração de coleta. Novas submissões à AMO precisam declarar também a ausência de coleta. Consulte as fontes oficiais ao preparar uma nova versão; requisitos da loja podem mudar.
 
@@ -17,15 +19,17 @@ O mínimo 140 permite usar o mecanismo integrado de declaração de coleta. Nova
 
 ### Português
 
-**Nome:** ChatVeil
+**Nome:** ChatNoWhatsapp
 
-**Resumo:** Dê ao ChatGPT uma aparência de mensageiro, com balões, temas claro e escuro e controles locais.
+**Resumo:** Um visual de mensageiro para o ChatGPT, com tema escuro, conversas na lateral e controles locais.
 
 **Descrição:**
 
-ChatVeil muda a apresentação de chatgpt.com para um layout de conversas inspirado no WhatsApp Web. A conversa continua acontecendo no ChatGPT, com sua conta e os recursos nativos do serviço.
+ChatNoWhatsapp muda a apresentação de chatgpt.com para um layout de conversas inspirado no WhatsApp Web. A conversa continua acontecendo no ChatGPT, com sua conta e os recursos nativos do serviço.
 
-Escolha entre cores claras, escuras ou do sistema, ajuste a densidade e o nome exibido para o assistente, e filtre as conversas já carregadas na lateral. Ative opcionalmente um título de aba discreto, “Conversas”, e um ícone original. O disfarce da aba começa desativado.
+O visual usa tons escuros neutros, uma barra lateral ampla com atalhos funcionais, desenhos originais no fundo e um campo de mensagem compacto. A lista, os filtros de categoria e os atalhos correspondem ao conteúdo e às ações disponíveis no ChatGPT.
+
+Novas instalações começam no tema escuro. Você também pode escolher cores claras ou do sistema, ajustar a densidade e o nome exibido para o assistente, e filtrar as conversas já carregadas na lateral. Ative opcionalmente um título de aba discreto, “Conversas”, e um ícone original. O disfarce da aba começa desativado, e atualizações preservam as preferências salvas.
 
 Você pode restaurar a aparência original pelo popup ou por Alt + Shift + W. Também pode exibir os controles nativos do ChatGPT quando precisar deles.
 
@@ -33,19 +37,21 @@ A extensão salva apenas preferências locais. Não tem servidor, publicidade, t
 
 Requer Firefox Desktop 140 ou posterior. A busca lateral se limita às conversas que o site já carregou. Mudanças na interface do ChatGPT podem exigir atualizações da extensão. O disfarce é visual: a URL continua sendo chatgpt.com e não há integração com WhatsApp nem criptografia de ponta a ponta acrescentada pela extensão.
 
-ChatVeil é independente e não tem afiliação, patrocínio ou aprovação de OpenAI, WhatsApp ou Meta.
+ChatNoWhatsapp é independente e não tem afiliação, patrocínio ou aprovação de OpenAI, WhatsApp ou Meta.
 
 ### English
 
-**Name:** ChatVeil
+**Name:** ChatNoWhatsapp
 
-**Summary:** Give ChatGPT a messenger layout with message bubbles, light and dark themes, and local controls.
+**Summary:** A messenger look for ChatGPT, with a dark theme, conversation sidebar and local controls.
 
 **Description:**
 
-ChatVeil changes the presentation of chatgpt.com to a conversation layout inspired by WhatsApp Web. Your conversation still takes place on ChatGPT, using your account and the service's native features.
+ChatNoWhatsapp changes the presentation of chatgpt.com to a conversation layout inspired by WhatsApp Web. Your conversation still takes place on ChatGPT, using your account and the service's native features.
 
-Choose light, dark or system colors, adjust density and the assistant's display name, and filter conversations already loaded in the sidebar. Optionally use the neutral tab title “Conversations” and an original icon. Tab disguise is off by default.
+The design uses neutral dark colors, a wide sidebar with functional shortcuts, original doodle wallpaper and a compact composer. The list, category filters and shortcuts reflect content and actions available in ChatGPT.
+
+New installations start with the dark theme. You can also choose light or system colors, adjust density and the assistant's display name, and filter conversations already loaded in the sidebar. Optionally use the neutral tab title “Conversations” and an original icon. Tab disguise is off by default, and updates preserve saved preferences.
 
 Restore the original appearance through the popup or Alt + Shift + W. You can also show native ChatGPT controls whenever you need them.
 
@@ -53,7 +59,7 @@ The extension only saves local preferences. It has no server, advertising, telem
 
 Requires Firefox Desktop 140 or later. Sidebar filtering is limited to conversations already loaded by the site. ChatGPT interface changes may require extension updates. The disguise is visual: the URL remains chatgpt.com, there is no WhatsApp integration, and the extension does not add end-to-end encryption.
 
-ChatVeil is independent and is not affiliated with, sponsored by or endorsed by OpenAI, WhatsApp or Meta.
+ChatNoWhatsapp is independent and is not affiliated with, sponsored by or endorsed by OpenAI, WhatsApp or Meta.
 
 ### Campos a completar no Developer Hub
 
@@ -67,6 +73,8 @@ ChatVeil is independent and is not affiliated with, sponsored by or endorsed by 
 
 The extension is a local presentation layer for ChatGPT. It has no service integration with WhatsApp. It uses the existing page DOM and native composer rather than intercepting network requests or calling an undocumented API. It never supplies login credentials or extracts authentication tokens.
 
+Version 0.2.0 is named ChatNoWhatsapp and redesigns the appearance. It keeps the existing extension identity and preference storage for upgrades from 0.1.0. The navigation rail and list filters operate on actual site elements. The extension does not fabricate contacts, timestamps, call controls or unread activity. Original wallpaper and icons are bundled locally; no WhatsApp logo or platform artwork is included.
+
 All shipped JavaScript and CSS are readable files under `extension/`. There is no transpilation, minification, remote code or runtime dependency. Packaging copies the extension files into an archive with `manifest.json` at its root. `scripts/package.py` is the deterministic packaging entry point; run `python3 scripts/package.py` from the repository root, or `npm run build`. Python 3.10+ is the recommended packaging environment. The development toolchain uses Node.js 22+ and npm; `npm ci` installs the pinned development dependencies.
 
 `storage` holds appearance preferences only. The content script is restricted to `https://chatgpt.com/*`. `required: ["none"]` declares that the extension does not transmit user data. ChatGPT's own page continues its normal network activity.
@@ -78,12 +86,12 @@ Suggested functional checks:
 3. Change the color scheme, density and assistant name in the popup. Check that settings persist across reloads.
 4. Enable tab disguise and confirm the neutral title and original icon; turn it off and confirm restoration.
 5. Toggle the theme with the popup and Alt + Shift + W. Check multiple ChatGPT tabs and restore the original page.
-6. Use the sidebar filter. Only loaded conversation titles should be filtered; no server history search is performed by the extension.
+6. Use the sidebar search, category filters and navigation shortcuts. They should act on available site content and actions; no server history search is performed by the extension.
 7. Show native controls and inspect menus. Check a narrow window and keyboard navigation.
 
 Authenticated functionality may require a ChatGPT account. If Mozilla requests test credentials, arrange a dedicated, permitted test account through the private reviewer channel. Do not upload personal account credentials, authentication exports or user HTML snapshots to the source repository or package.
 
-The original HTML references covered the home page only. Automated browser tests use synthetic fixtures and do not substitute for a live authenticated-session check. Attach the actual release test results and disclose any remaining limitation in reviewer notes; do not present this template as a completed test report.
+The supplied ChatGPT HTML covers the Work home page. A WhatsApp reference with an open conversation guides the visual design; it is not a reference for ChatGPT conversation internals. Automated browser tests use synthetic fixtures and do not substitute for a live authenticated-session check. Attach the actual release test results and disclose any remaining limitation in reviewer notes; do not present this template as a completed test report.
 
 ## Preparar os arquivos
 
@@ -93,15 +101,16 @@ npm run check
 npx playwright install chromium firefox
 npm run test:browser
 npm run build
+npm run package:source
 ```
 
 O build produz:
 
 | Arquivo | Uso |
 | --- | --- |
-| `dist/chatveil-0.1.0.zip` | Pacote instalável para validação e submissão. |
-| `dist/chatveil-0.1.0.xpi` | Mesmo pacote com a extensão de arquivo do Firefox; ainda não assinado. |
-| ZIP de fontes separado, quando fornecido | Código, testes, lockfile e instruções para revisão ou desenvolvimento; não instalar. |
+| `dist/chat-no-whatsapp-0.2.0.zip` | Pacote instalável para validação e submissão. |
+| `dist/chat-no-whatsapp-0.2.0.xpi` | Mesmo pacote com a extensão de arquivo do Firefox; ainda não assinado. |
+| `dist/chat-no-whatsapp-source-0.2.0.zip` | Fontes rastreadas no Git, testes, lockfile e instruções para revisão ou desenvolvimento; não instalar. |
 
 O ZIP de instalação deve conter `manifest.json` diretamente na raiz, sem uma pasta extra envolvendo a extensão. Não inclua `.git`, `node_modules`, caches, relatórios pessoais, fixtures, HTMLs fornecidos pelo usuário ou segredos no pacote instalado.
 
@@ -114,6 +123,7 @@ Marque somente itens verificados na versão que será enviada.
 - [ ] `npm run check` e testes de navegador executados; resultados registrados.
 - [ ] [Matriz manual](TESTING.md) concluída em Firefox com sessão real de teste, incluindo streaming e recursos autenticados disponíveis.
 - [ ] Desativação/restauração, recarga, navegação e atalho verificados.
+- [ ] Atalhos e filtros correspondem a ações e categorias reais; menus e dropdowns nativos continuam acessíveis.
 - [ ] Pacote inspecionado: sem conteúdo privado, código remoto ou permissões extras.
 - [ ] Política de privacidade correspondente ao comportamento efetivo e declaração `none` correta.
 - [ ] Nome, ícone e capturas originais; referências a marcas sem sugerir afiliação.

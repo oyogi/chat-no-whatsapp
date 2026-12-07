@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping maintain ChatVeil. The repository is initially private; access is required to open an issue or pull request. Public support must be configured separately before a public AMO release.
+Thanks for helping maintain ChatNoWhatsapp. The intended GitHub repository is private, so contributors will need access once it is created. Public support must be configured separately before a public AMO release.
 
 ## Development workflow
 
@@ -35,6 +35,8 @@ Use an imperative subject that describes the change. Keep unrelated work in sepa
 - Keep distributed code readable and self-contained. New dependencies need a concrete benefit and a license review.
 - Add regression coverage for meaningful behavioral fixes. Do not add tests that merely repeat implementation details.
 - Keep keyboard operation, visible focus, reduced-motion preferences and readable light/dark contrast intact.
+- Keep sidebar categories and shortcuts tied to actual ChatGPT content and actions. Do not add invented contacts, timestamps, calls or unread activity to imitate another service.
+- Use dark appearance for new-install defaults while respecting saved user preferences. Maintain the independent icon and original wallpaper artwork.
 
 ## Private inputs and visual assets
 

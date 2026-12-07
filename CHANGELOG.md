@@ -2,9 +2,32 @@
 
 Notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.2.0 — 2026-12-06
+
+Prepared for testing and submission; packages remain unsigned.
+
+### Changed
+
+- Renamed the product from ChatVeil to **ChatNoWhatsapp**, with the intended private repository `oyogi/chat-no-whatsapp`.
+- Redesigned the appearance around neutral dark colors, a wider sidebar, a functional navigation rail and more compact message/composer spacing.
+- Made dark appearance the default for new installations while preserving saved preferences during upgrades.
+- Updated package names, Portuguese/English documentation and AMO submission material.
+
+### Added
+
+- Original doodle wallpaper and independent visual assets.
+- Sidebar category filters tied to real navigation content, alongside local title search.
+- Working shortcuts for actions available in the site; native controls and dropdowns remain accessible.
+
+### Compatibility
+
+- Existing extension identity and preferences remain compatible with 0.1.0.
+- Synthetic browser testing remains separate from acceptance in an authenticated ChatGPT session.
+- Mozilla signing, AMO publication and creation of the intended GitHub repository remain separate from the local build.
+
 ## 0.1.0 — 2026-12-06
 
-Initial implementation; Mozilla signing and publication are separate steps.
+Initial implementation under the name ChatVeil; Mozilla signing and publication are separate steps.
 
 ### Added
 

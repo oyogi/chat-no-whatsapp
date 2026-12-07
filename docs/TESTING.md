@@ -14,7 +14,7 @@ Este documento é uma matriz de execução, **não um relatório de testes concl
 | Sessão real | Matriz abaixo | Integração com a versão atual do ChatGPT e recursos disponíveis na conta. |
 | XPI assinado | Instalar, reiniciar e atualizar em perfil de teste | Permissões e comportamento da distribuição instalada normalmente. |
 
-Os HTMLs de referência fornecidos representam a página inicial. As fixtures usam estrutura e texto sintéticos, não exportações privadas. Nem uma captura de fixture nem testes em Chromium substituem a aceitação em Firefox com sessão real. Instalações temporárias também não reproduzem integralmente o pedido de permissões de uma instalação assinada.
+A referência do ChatGPT fornecida representa a página inicial Work. As referências do WhatsApp incluem uma conversa aberta; o tema de conversas do ChatGPT é exercitado com fixtures independentes. As fixtures usam estrutura e texto sintéticos, não exportações privadas. Nem uma captura de fixture nem testes em Chromium substituem a aceitação em Firefox com sessão real. Instalações temporárias também não reproduzem integralmente o pedido de permissões de uma instalação assinada.
 
 ## Smoke test do pacote em Firefox real
 
@@ -23,10 +23,10 @@ Além do Playwright, há um harness opcional com Selenium para instalar o **XPI 
 No Linux/macOS, um ambiente virtual mantém as dependências do harness isoladas:
 
 ```bash
-python3 -m venv /tmp/chatveil-firefox-tests
-/tmp/chatveil-firefox-tests/bin/python -m pip install -r tests/requirements-firefox.txt
+python3 -m venv /tmp/chat-no-whatsapp-tests
+/tmp/chat-no-whatsapp-tests/bin/python -m pip install -r tests/requirements-firefox.txt
 npm run build
-/tmp/chatveil-firefox-tests/bin/python tests/firefox-smoke.py \
+/tmp/chat-no-whatsapp-tests/bin/python tests/firefox-smoke.py \
   --firefox /caminho/para/firefox \
   --geckodriver /caminho/para/geckodriver
 ```
@@ -42,7 +42,7 @@ Use **Aprovado**, **Falhou** ou **Não testado**, com uma observação curta. Qu
 | Caso | Procedimento | Critério de aceitação | Resultado |
 | --- | --- | --- | --- |
 | Escopo | Abrir ChatGPT e um domínio não relacionado. | Só ChatGPT recebe o tema. Login e páginas não reconhecidas continuam utilizáveis. | Não testado |
-| Instalação | Carregar a extensão, abrir o popup e recarregar ChatGPT. | Tema ativo, cores do sistema, densidade confortável, disfarce da aba desligado. | Não testado |
+| Instalação | Carregar a extensão, abrir o popup e recarregar ChatGPT. | Tema ativo, aparência escura, densidade confortável, disfarce da aba desligado. | Não testado |
 | Página inicial | Abrir uma conversa nova e alternar o tema. | Composer e navegação ficam visíveis e operáveis, sem sobreposição bloqueante. | Não testado |
 | Envio | Enviar texto fictício com Enter e com o botão. Usar Shift + Enter. | Um envio por ação; quebra de linha preservada; nenhum texto perdido. | Não testado |
 | Streaming | Pedir uma resposta longa, interromper e tentar novamente. | Atualizações aparecem, rolagem permanece utilizável, parar/retomar usa os controles nativos. | Não testado |
@@ -50,7 +50,7 @@ Use **Aprovado**, **Falhou** ou **Não testado**, com uma observação curta. Qu
 | Anexos | Anexar um arquivo fictício, se disponível, e removê-lo antes de enviar. | Seletor, miniatura e remoção continuam acessíveis. | Não testado |
 | Ferramentas | Abrir seletor de modelo, menu de anexos e demais ferramentas disponíveis. | Menus nativos acessíveis com controles nativos ativados; nenhuma ação encoberta. | Não testado |
 | Histórico | Trocar de conversa, criar outra, usar voltar/avançar e recarregar. | Conteúdo correto; sem cópia duplicada de barras, nomes ou mensagens. | Não testado |
-| Filtro lateral | Filtrar um título visível, uma busca sem resultado e limpar. | Filtra apenas itens carregados; limpeza restaura a lista; não altera conversas. | Não testado |
+| Filtro lateral | Filtrar um título, alternar Tudo/Conversas/Projetos/Tarefas, buscar sem resultado e limpar. | Filtra apenas itens carregados; categorias disponíveis correspondem aos itens reais; limpeza restaura a lista. | Não testado |
 | Cores | Trocar claro/escuro/sistema, incluindo mudança do sistema. | Texto, formulários, código e menus legíveis em cada modo. | Não testado |
 | Preferências | Mudar nome/densidade e recarregar; abrir outra aba. | Valores válidos persistem; alterações refletem nas abas abertas. | Não testado |
 | Nome seguro | Inserir como nome texto contendo `<`, `>`, `&` e aspas. | Exibido como texto, sem HTML executável ou quebra da interface. | Não testado |

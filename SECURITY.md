@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes target the latest released version. During initial development, that version is **0.1.0**. Users should also keep Firefox up to date.
+Security fixes target the current **0.2.x** development line. Version **0.2.0** is being prepared for distribution; Mozilla signing and publication are separate steps. Users should also keep Firefox up to date.
 
 ## Report a vulnerability
 
@@ -21,6 +21,6 @@ There is no stated response-time guarantee or bug bounty program.
 
 ## Security scope
 
-ChatVeil runs only on `https://chatgpt.com/*` and stores local appearance preferences. It must not add remote code, transmit page data, access credentials, weaken CSP or expand permissions without an explicitly reviewed feature and updated disclosures.
+ChatNoWhatsapp runs only on `https://chatgpt.com/*` and stores local appearance preferences. It must not add remote code, transmit page data, access credentials, weaken CSP or expand permissions without an explicitly reviewed feature and updated disclosures.
 
 The visual disguise is not a confidentiality mechanism. It does not hide the actual URL, browser history, network traffic or the service processing a message. ChatGPT account security and service-side issues belong to the relevant provider, rather than this extension.
