@@ -1,6 +1,6 @@
 # Publicação no Firefox Add-ons
 
-Este documento prepara uma possível submissão do **ChatNoWhatsapp 0.7.1**. A versão atual é de desenvolvimento, com código público no GitHub: a publicação na AMO depende de resolver os direitos sobre ativos e marca, além dos testes de aceitação. Não houve submissão, assinatura ou aprovação da Mozilla, e os testes com fixtures não comprovam uso em uma conta real do ChatGPT.
+Este documento prepara uma possível submissão do **ChatNoWhatsapp 0.7.2**. A versão atual é de desenvolvimento, com código público no GitHub: a publicação na AMO depende de resolver os direitos sobre ativos e marca, além dos testes de aceitação. Não houve submissão, assinatura ou aprovação da Mozilla, e os testes com fixtures não comprovam uso em uma conta real do ChatGPT.
 
 ## Antes de distribuir publicamente
 
@@ -35,7 +35,7 @@ O mínimo 140 permite usar o mecanismo integrado de declaração de coleta. Nova
 
 ### Identidade
 
-Mantenha o identificador Gecko `chat-no-whatsapp@oyogi` nas submissões desta extensão. O ícone da extensão é original, com seu master em `docs/artwork/extension-icon-master.png` e cinco tamanhos PNG no pacote.
+Mantenha o identificador Gecko `chat-no-whatsapp@oyogi` nas submissões desta extensão. O ícone atual da extensão é um SVG original (`extension/assets/combined-icon.svg`), com balão verde e símbolo geométrico de seis fitas. A imagem master do ícone anterior permanece apenas como histórico em `docs/artwork/`.
 
 ## Rascunho de listagem
 
@@ -111,13 +111,13 @@ ChatNoWhatsapp is independent and is not affiliated with, sponsored by or endors
 
 ## Notas para o revisor / Reviewer notes
 
-The extension is a local presentation layer for ChatGPT. It has no service integration with WhatsApp. It uses the existing page DOM and native composer rather than intercepting network requests or calling an undocumented API. It never supplies login credentials or extracts authentication tokens.
+The extension is a local presentation layer for ChatGPT. It has no service integration with WhatsApp. It uses the existing page DOM and native composer. To recover otherwise missing message timestamps, it may make bounded read-only same-origin GET requests to ChatGPT's own internal conversation-history endpoint. If required, a session token is read temporarily from ChatGPT's session endpoint and used only for this same-origin history request; it is not logged, persisted, or transmitted elsewhere. No network interception, message transmission to third parties, or external service is added.
 
-Version 0.7.1 retains the adapters for the supplied ChatGPT Work conversation structure, including `data-user-message-bubble` and `data-chatgpt-assistant-response` containers. It also recognizes the activity container immediately following `data-chatgpt-agent-turn-start`, keeping native progress actions intact. Its Gecko identity remains `chat-no-whatsapp@oyogi`. Navigation and filters act on real site elements; the extension does not add conversations or fabricate original metadata. Sidebar dimensions follow the supplied reference in CSS pixels; screenshots must account for browser zoom and display scaling.
+Version 0.7.2 retains the adapters for the supplied ChatGPT Work conversation structure, including `data-user-message-bubble` and `data-chatgpt-assistant-response` containers. It also recognizes the activity container immediately following `data-chatgpt-agent-turn-start`, keeping native progress actions intact. Its Gecko identity remains `chat-no-whatsapp@oyogi`. Navigation and filters act on real site elements; the extension does not add conversations or fabricate original metadata. Sidebar dimensions follow the supplied reference in CSS pixels; screenshots must account for browser zoom and display scaling.
 
 The bundled `assets/chat-avatars.png` is an original generated 4×4 atlas of eight fictional adults, two pets and six nature/object pictures. Avatar assignment avoids repeating available pictures across conversations, keeps associations in memory and matches the selected conversation's header. These pictures do not identify the owners of ChatGPT conversations or import personal contacts. The extension's own toolbar/popup icon is also original and is separate from the themed page's WhatsApp favicon.
 
-Displayed times only use original native values. A local decoder can read inert React Router hydration data already embedded in the page to obtain conversation creation/update times, as well as semantic DOM timestamps. A bounded fallback can inspect React props/Fiber metadata accessible from the message's own DOM node, including Firefox's page wrapper where available, and requires an exact message-ID match. It does not invoke getters, inspect global stores, execute page data, use undocumented APIs or make network requests. A bounded retry after native text updates can find metadata attached slightly later; it is cancelled when the theme is disabled or the route changes. Original per-message times are not present in every page state; missing times stay hidden. Conversation keys and dates remain in memory and are never persisted or transmitted. No first-display or current-clock replacement is generated.
+Displayed times only use original native values. A local decoder can read inert React Router hydration data already embedded in the page to obtain conversation creation/update times, as well as semantic DOM timestamps. A bounded fallback can inspect React props/Fiber metadata accessible from the message's own DOM node, including Firefox's page wrapper where available, and requires an exact message-ID match. It does not invoke getters, inspect global stores, or execute page data. When local timestamps are absent, bounded same-origin GET history requests are made, restricted to the selected conversation and up to ten pages. A bounded retry after native text updates can find metadata attached slightly later; it is cancelled when the theme is disabled or the route changes. Original per-message times are not present in every page state; missing times stay hidden. Conversation keys and dates remain in memory and are never persisted or transmitted. No first-display or current-clock replacement is generated.
 
 Static semibold typing text follows native processing/running statuses or active native generation/stop signals. The selected row's state is reflected in the header. A decorative avatar clock represents an existing native scheduled-task signal; the original status is restored on disable. Unread badges use original native counts or markers. When native counts are absent, a completed processing state observed while the conversation is unseen can add session-only unread activity, after a short debounce that ignores transient spinner remounts. Viewing the latest response clears that local count, and an explicit native zero takes precedence. No activity is inferred from initial loading, renamed titles or updated dates. Decorative preview checks are not delivery or read receipts.
 
@@ -131,7 +131,7 @@ WhatsApp wallpaper and favicon from public URLs referenced in the supplied mater
 
 All shipped JavaScript and CSS are readable files under `extension/`. Content scripts load in this order: `shared.js`, `icons.js`, `metadata.js`, `content.js`. There is no transpilation, minification, remote code or runtime dependency. Packaging copies the extension files into an archive with `manifest.json` at its root. `scripts/package.py` is the deterministic packaging entry point; run `python3 scripts/package.py` from the repository root, or `npm run build`. Python 3.10+ is the recommended packaging environment. The development toolchain uses Node.js 22+ and npm; `npm ci` installs the pinned development dependencies.
 
-`storage` holds the four appearance preferences only. Avatar associations, timestamps and locally observed unread activity do not create a persistent page or conversation history. All graphics load locally from the package. The content script is restricted to `https://chatgpt.com/*`. `required: ["none"]` declares that the extension does not transmit user data. ChatGPT's own page continues its normal network activity.
+`storage` holds the four appearance preferences only. Avatar associations, timestamps and locally observed unread activity do not create a persistent page or conversation history. All graphics load locally from the package. The content script is restricted to `https://chatgpt.com/*`. `required: ["none"]` declares no extension collection or transmission to the developer or third parties; the history read stays entirely within the user's existing ChatGPT session. ChatGPT's own page continues its normal network activity.
 
 Suggested functional checks:
 
@@ -170,9 +170,9 @@ O build produz:
 
 | Arquivo | Uso |
 | --- | --- |
-| `dist/chat-no-whatsapp-0.7.1.zip` | Pacote instalável para testes; submissão após resolver os requisitos deste guia. |
-| `dist/chat-no-whatsapp-0.7.1.xpi` | Mesmo pacote com a extensão de arquivo do Firefox; ainda não assinado. |
-| `dist/chat-no-whatsapp-source-0.7.1.zip` | Fontes rastreadas no Git, testes, lockfile e instruções para revisão ou desenvolvimento; não instalar. |
+| `dist/chat-no-whatsapp-0.7.2.zip` | Pacote instalável para testes; submissão após resolver os requisitos deste guia. |
+| `dist/chat-no-whatsapp-0.7.2.xpi` | Mesmo pacote com a extensão de arquivo do Firefox; ainda não assinado. |
+| `dist/chat-no-whatsapp-source-0.7.2.zip` | Fontes rastreadas no Git, testes, lockfile e instruções para revisão ou desenvolvimento; não instalar. |
 
 O ZIP de instalação deve conter `manifest.json` diretamente na raiz, sem uma pasta extra envolvendo a extensão. Não inclua `.git`, `node_modules`, caches, relatórios pessoais, fixtures, HTMLs fornecidos pelo usuário ou segredos no pacote instalado.
 

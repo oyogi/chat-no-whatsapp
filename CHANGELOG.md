@@ -2,6 +2,19 @@
 
 Notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.2 — 2026-12-07
+
+### Fixed
+
+- Kept the theme mounted during ChatGPT SPA conversation switches, including intervals when the editor or entire main surface disappears. Unsupported/login routes still restore the native page.
+- Added bounded, authenticated, same-origin read-only lookup for original per-message timestamps when the DOM lacks them. Supports current flat/paginated history and the legacy mapping; never generates guessed times.
+- Replaced the toolbar and popup icon with an original scalable green chat bubble and six-ribbon AI motif.
+
+### Privacy and validation
+
+- Original timestamps and IDs stay in page memory. The extension may use an ephemeral ChatGPT session token only for the same-origin history lookup; no third-party requests or additional permissions.
+- Added regression coverage for per-chat history times, mismatched identities and SPA remounts. See [docs/VERIFICATION.md](docs/VERIFICATION.md). No live authenticated-session or signed-install acceptance is claimed.
+
 ## 0.7.1 — 2026-12-07
 
 ### Fixed

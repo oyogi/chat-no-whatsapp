@@ -2421,3 +2421,45 @@ test('header voice action delegates once to the native control and Send to Stop 
   await expect(voice).toBeVisible();
   await expect(send.locator(':scope > svg')).toBeVisible();
 });
+
+
+test('SPA navigation preserves the theme while main disappears and displays exact history times', async ({page}) => {
+  await loadFixture(page, 'work-thread');
+  const first = 'b9d33108-c090-4317-a901-ac7bb40ad09a';
+  const second = 'd43355e1-5bd2-40bf-a022-17cf909d1c6f';
+  const fetches = [];
+  await page.route('**/backend-api/conversations/**', route => {
+    const url = new URL(route.request().url());
+    fetches.push(url.pathname);
+    const old = url.pathname.includes(first);
+    const prefix = old ? 'first' : 'second';
+    return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({
+      messages: [
+        {id: `${prefix}-user`, author: {role: 'user'}, create_time: old ? 1700000000 : 1720000000},
+        {id: `${prefix}-assistant`, author: {role: 'assistant'}, create_time: old ? 1700000100 : 1720000100},
+      ], page_info: {has_previous_page: false},
+    })});
+  });
+  await page.evaluate(id => {
+    history.pushState({}, '', `/c/${id}`);
+    document.querySelector('[data-user-message-bubble]').parentElement.setAttribute('data-chatgpt-search-message-ids', 'first-user');
+    document.querySelector('[data-chatgpt-assistant-response]').setAttribute('data-chatgpt-search-message-ids', 'first-assistant');
+  }, first);
+  await expect(page.locator('[data-cv-message="assistant"] .cv-message-time:not([hidden])').first()).toHaveAttribute('datetime', '2023-11-14T22:15:00.000Z');
+  await page.evaluate(id => { history.pushState({}, '', `/c/${id}`); document.querySelector('main').remove(); }, second);
+  await page.waitForTimeout(350);
+  await expect(page.locator('html')).toHaveAttribute('data-cv-active', 'true');
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', `
+      <main data-app-shell-main-surface="browser"><div data-virtualized-turn>
+      <div data-chatgpt-search-message-ids="second-user"><div data-user-message-bubble="true"><p>Second prompt</p></div></div>
+      <div data-chatgpt-assistant-response data-chatgpt-search-message-ids="second-assistant"><p>Second response</p></div>
+      </div><form><div data-composer-markdown contenteditable="true"></div><button type="submit">Send</button></form></main>`);
+  });
+  await expect(page.locator('[data-cv-message="assistant"] .cv-message-time:not([hidden])')).toHaveAttribute('datetime', '2024-07-03T09:48:20.000Z');
+  await expect(page.locator('html')).toHaveAttribute('data-cv-active', 'true');
+  await expect(page.locator('.cv-chat-header')).toHaveCount(1);
+  expect(fetches).toEqual([`/backend-api/conversations/${first}`, `/backend-api/conversations/${second}`]);
+  await page.evaluate(() => { history.pushState({}, '', '/auth/login'); document.body.append(document.createElement('div')); });
+  await expect(page.locator('html')).not.toHaveAttribute('data-cv-active', 'true');
+});

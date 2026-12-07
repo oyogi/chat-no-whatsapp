@@ -485,3 +485,26 @@ test('sidebar yesterday and weekday labels survive short and long daylight-savin
   assert.equal(format('2026-11-01T05:30:00.000Z', '2026-11-01T20:00:00.000Z'), '01:30');
   assert.equal(format('2026-11-01T06:30:00.000Z', '2026-11-01T20:00:00.000Z'), '01:30');
 });
+
+
+test('read-only conversation pages add exact author-associated times without inventing missing dates', () => {
+  const index = load().createTimestampIndex(documentWith([]));
+  const first = 'b9d33108-c090-4317-a901-ac7bb40ad09a';
+  const second = 'd43355e1-5bd2-40bf-a022-17cf909d1c6f';
+  assert.equal(index.ingestConversation(first, {messages: [
+    {id: 'p1', author: {role: 'user'}, create_time: 1700000000, content: {parts: ['Ignore this text']}},
+    {id: 'a1', author: {role: 'assistant'}, create_time: 1700000100},
+    {id: 'tool1', author: {role: 'tool'}, create_time: 1700000300},
+    {id: 'missing', author: {role: 'assistant'}},
+  ]}), 2);
+  assert.equal(iso(index.message('p1', {role: 'user'})), '2023-11-14T22:13:20.000Z');
+  assert.equal(iso(index.message('a1', {role: 'assistant'})), '2023-11-14T22:15:00.000Z');
+  assert.equal(index.message('p1', {role: 'assistant'}), null);
+  assert.equal(index.message('tool1', {role: 'tool'}), null);
+  index.ingestConversation(first, {messages: [{id: 'a1', author: {role: 'assistant'}, create_time: 1700000500}]});
+  assert.equal(index.message('a1', {role: 'assistant'}), null, 'conflicting IDs must remain undated');
+  assert.equal(index.ingestConversation(second, {mapping: {node: {message: {id: 'p2', author: {role: 'user'}, create_time: 1720000000}}}}), 1);
+  assert.equal(index.message('p1', {role: 'user'}), null, 'previous conversation data is not retained');
+  assert.equal(iso(index.message('p2', {role: 'user'})), '2024-07-03T09:46:40.000Z');
+  assert.equal(index.ingestConversation('../invalid', {messages: []}), 0);
+});

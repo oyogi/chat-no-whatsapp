@@ -29,19 +29,31 @@ test("all manifest entrypoints and icons are packaged local files", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json")));
   assert.equal(pkg.version, manifest.version);
   for (const size of [16, 32, 48, 96, 128]) {
-    const png = fs.readFileSync(path.join(ext, manifest.icons[size]));
-    assert.equal(png.subarray(1,4).toString(), "PNG");
-    assert.equal(png.readUInt32BE(16), size);
-    assert.equal(png.readUInt32BE(20), size);
+    const icon = manifest.icons[size];
+    const file = fs.readFileSync(path.join(ext, icon));
+    if (icon.endsWith(".svg")) {
+      assert.match(file.toString("utf8"), /<svg[^>]*xmlns="http:\/\/www\.w3\.org\/2000\/svg"[^>]*viewBox="0 0 128 128"/);
+    } else {
+      assert.equal(file.subarray(1, 4).toString(), "PNG");
+      assert.equal(file.readUInt32BE(16), size);
+      assert.equal(file.readUInt32BE(20), size);
+    }
   }
 });
 
-test("extension source is readable, parseable and has no networking or HTML injection", () => {
+test("extension source is readable, parseable, and limits network reads to ChatGPT timestamps", () => {
   const scripts = ["shared.js", "icons.js", "metadata.js", "content.js", "background.js", "popup/popup.js"];
   for (const entry of scripts) {
     const code = fs.readFileSync(path.join(ext, entry), "utf8");
     assert.doesNotThrow(() => new vm.Script(code, {filename: entry}));
-    assert.doesNotMatch(code, /\b(?:fetch|XMLHttpRequest|WebSocket|sendBeacon|eval)\s*\(/, entry);
+    assert.doesNotMatch(code, /\b(?:XMLHttpRequest|WebSocket|sendBeacon|eval)\s*\(/, entry);
+    if (entry !== "content.js") assert.doesNotMatch(code, /\bfetch\s*\(/, entry);
+    else {
+      assert.match(code, /fetch\(path, \{method: "GET", credentials: "include"/);
+      assert.match(code, /fetch\("\/api\/auth\/session", \{method: "GET", credentials: "include"/);
+      assert.match(code, /\/backend-api\/conversations\/\$\{encodeURIComponent\(route\)\}/);
+      assert.match(code, /\/backend-api\/conversation\/\$\{encodeURIComponent\(route\)\}/);
+    }
     assert.doesNotMatch(code, /(?:innerHTML|outerHTML)\s*=|insertAdjacentHTML|new\s+Function\s*\(/, entry);
     assert.doesNotMatch(code, /document\.cookie|localStorage|sessionStorage|indexedDB/, entry);
   }

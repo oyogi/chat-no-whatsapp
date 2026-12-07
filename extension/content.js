@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 (() => {
   "use strict";
-  // Content scripts run in Firefox's isolated world. Never bridge page messages
-  // to privileged APIs, read authentication state, or make network requests.
+  // Content scripts run in Firefox's isolated world. No page-message bridge,
+  // third-party requests, or persistent conversation data. A bounded same-origin
+  // read can retrieve original timestamps from ChatGPT's own history endpoint.
   const api = globalThis.ChatVeilSettings;
   if (!api || globalThis.__chatveilController) return;
   globalThis.__chatveilController = true;
@@ -65,6 +66,11 @@
   let query = "";
   let category = "all";
   let storageRevision = 0;
+  let historyRoute = null;
+  let historyAbort = null;
+  let historyLoading = false;
+  let historyFetchedAt = 0;
+  let historyHasTimes = false;
 
   const fallback = {
     sidebarHeading: "Conversations", searchChats: "Search this list",
@@ -1642,6 +1648,11 @@
     calendarTimer = null;
     clearTimeout(activityTimer);
     activityTimer = null;
+    if (!preserveActivity) {
+      historyAbort?.abort();
+      historyAbort = null;
+      historyLoading = false;
+    }
     restoreTab();
     closeMenu();
     clearNativeAction();
@@ -1675,14 +1686,22 @@
     // Unknown/login/app-only surfaces remain native. A recognized editor or
     // conversation message is required before any page-wide styling activates.
     const recognized = nextMain && (pageEditor(nextMain) || [...nextMain.querySelectorAll(MESSAGE)].some(node => !node.closest(DIALOG)));
-    // React can remove the transcript/editor while preparing the next route.
-    // Retain an already recognized chat shell through that gap, but never
-    // activate a login/unknown surface just because it contains a <main>.
-    const retainingShell = conversationRoute && main && root.getAttribute("data-cv-active") === "true" &&
-      (nextMain?.hasAttribute("data-app-shell-main-surface") ||
-       (nextMain === main && (document.querySelector("#app-shell-sidebar") || /^\/(?:c|g|local)\//.test(location.pathname))));
+    // Navigating through the ChatGPT SPA temporarily removes the editor and
+    // often the whole <main>. Do not disable a previously active theme during
+    // this transient gap: otherwise the next chat may remain visually native.
+    // Unsupported routes and authentication must still restore the native UI.
+    const retainingShell = conversationRoute && root.getAttribute("data-cv-active") === "true" &&
+      (Boolean(nextMain) || Boolean(main) || Boolean(sidebar) || Boolean(document.querySelector("#app-shell-sidebar")));
     if (!recognized && !retainingShell) { deactivate(); return; }
-    if (!nextMain) return;
+    if (!nextMain) { updateTab(); return; }
+    if (!recognized && retainingShell) {
+      if (main && main !== nextMain) restoreAttribute(main, "data-cv-main");
+      main = nextMain;
+      mark(main, "data-cv-main");
+      appearance();
+      updateTab();
+      return;
+    }
     if (main && main !== nextMain) deactivate(true);
     main = nextMain;
     mark(main, "data-cv-main");
@@ -1719,6 +1738,7 @@
     }
     appearance();
     timestamps?.refresh();
+    void startHistoryLookup();
     decorate();
     filterChats();
     decorateHeaderActions();
@@ -1734,6 +1754,86 @@
 
   function schedule() {
     if (!timer && !suspended && settings.enabled) timer = setTimeout(refresh, 100);
+  }
+
+  function historyConversationId() {
+    return /^\/c\/([0-9a-f]{8}-[0-9a-f-]{27,})(?:\/|$)/iu.exec(location.pathname)?.[1] || null;
+  }
+
+  async function fetchHistoryPage(route, before, signal, token) {
+    const path = `/backend-api/conversations/${encodeURIComponent(route)}?include_has_versions=true&num_turns=100${before ? `&before=${encodeURIComponent(before)}` : ""}`;
+    const headers = {Accept: "application/json"};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const response = await fetch(path, {method: "GET", credentials: "include", cache: "no-store", headers, signal});
+    if (!response.ok) return {status: response.status, data: null};
+    const bytes = Number(response.headers.get("content-length") || 0);
+    if (bytes > 16_000_000) return {status: 413, data: null};
+    const data = await response.json();
+    return {status: 200, data};
+  }
+
+  async function fetchLegacyHistory(route, signal, token) {
+    const headers = {Accept: "application/json"};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const response = await fetch(`/backend-api/conversation/${encodeURIComponent(route)}`, {method: "GET", credentials: "include", cache: "no-store", headers, signal});
+    if (!response.ok || Number(response.headers.get("content-length") || 0) > 16_000_000) return null;
+    return response.json();
+  }
+
+  async function startHistoryLookup() {
+    const route = historyConversationId();
+    if (historyRoute !== route) {
+      historyAbort?.abort(); historyAbort = null;
+      historyLoading = false;
+      historyRoute = route;
+      historyFetchedAt = 0;
+      historyHasTimes = false;
+    }
+    if (!route || historyLoading || (historyHasTimes && Date.now() - historyFetchedAt < 60_000) ||
+      Date.now() - historyFetchedAt < 15_000) return;
+    historyFetchedAt = Date.now();
+    historyLoading = true;
+    const controller = new AbortController();
+    historyAbort = controller;
+    try {
+      let token = null;
+      let response = await fetchHistoryPage(route, null, controller.signal, token);
+      let fallback = null;
+      if (!response.data) fallback = await fetchLegacyHistory(route, controller.signal, token);
+      // Some ChatGPT sessions require a bearer token even for an otherwise
+      // valid same-origin read. Keep it in this async call only; never store it.
+      if (!response.data && !fallback && [401, 403, 404].includes(response.status)) {
+        const session = await fetch("/api/auth/session", {method: "GET", credentials: "include", cache: "no-store", signal: controller.signal});
+        if (session.ok && Number(session.headers.get("content-length") || 0) < 100_000) {
+          const data = await session.json();
+          if (typeof data?.accessToken === "string" && data.accessToken.length < 10_000) token = data.accessToken;
+        }
+        if (token) {
+          response = await fetchHistoryPage(route, null, controller.signal, token);
+          if (!response.data) fallback = await fetchLegacyHistory(route, controller.signal, token);
+        }
+      }
+      let imported = 0;
+      if (response.data) {
+        let page = response.data;
+        const cursors = new Set();
+        for (let count = 0; count < 10 && page && !controller.signal.aborted; count++) {
+          imported += timestamps?.ingestConversation(route, page) || 0;
+          const paging = page.page_info;
+          if (!paging?.has_previous_page || typeof paging.start_cursor !== "string" || cursors.has(paging.start_cursor)) break;
+          cursors.add(paging.start_cursor);
+          const older = await fetchHistoryPage(route, paging.start_cursor, controller.signal, token);
+          page = older.data;
+        }
+      } else if (fallback) imported = timestamps?.ingestConversation(route, fallback) || 0;
+      if (!controller.signal.aborted && historyRoute === route) {
+        historyHasTimes = imported > 0;
+        if (imported > 0) schedule();
+      }
+    } catch { /* Missing permissions, network problems and unsupported history formats leave timestamps absent. */ }
+    finally {
+      if (historyAbort === controller) { historyAbort = null; historyLoading = false; }
+    }
   }
 
   function metadataChanged(record) {
@@ -1816,6 +1916,13 @@
   darkQuery.addEventListener("change", () => { if (settings.enabled && main) appearance(); });
   narrowQuery.addEventListener("change", () => { if (main) setSidebar(false, false); });
   window.addEventListener("popstate", schedule);
+  window.addEventListener("hashchange", schedule);
+  document.addEventListener("click", event => {
+    // The SPA changes routes using pushState, which does not emit popstate.
+    // Schedule a reconciliation for native in-app conversation links.
+    const anchor = event.target.closest?.('a[href^="/c/"], a[href^="/local/"], a[href^="/"]');
+    if (anchor && !event.defaultPrevented) setTimeout(schedule, 0);
+  }, true);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) schedule(); });
   window.addEventListener("pageshow", () => { if (suspended) { suspended = false; applySettings(settings); } });
   window.addEventListener("pagehide", () => { suspended = true; observer.disconnect(); observing = false; deactivate(); });

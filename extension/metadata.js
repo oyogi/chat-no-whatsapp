@@ -321,6 +321,8 @@
   function createTimestampIndex(document) {
     const conversations = new Map();
     const messages = new Map();
+    const remoteMessages = new Map();
+    let remoteConversation = null;
     let previous = [];
     let sourceRevision = 0;
 
@@ -408,10 +410,37 @@
       return true;
     }
 
+    // A read-only request to ChatGPT's own conversation endpoint can provide
+    // original times absent from its rendered DOM. Keep only ID, role and time.
+    function ingestConversation(id, payload) {
+      if (!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/iu.test(id) || !object(payload)) return 0;
+      if (remoteConversation !== id) { remoteMessages.clear(); remoteConversation = id; }
+      let entries;
+      if (Array.isArray(payload.messages)) entries = payload.messages;
+      else if (object(payload.mapping)) entries = Object.values(payload.mapping);
+      else return 0;
+      let count = 0;
+      for (const entry of entries.slice(0, 2000)) {
+        if (!object(entry)) continue;
+        const item = object(entry.message) ? entry.message : entry;
+        const role = object(item.author) ? item.author.role : item.role;
+        if (role !== "user" && role !== "assistant") continue;
+        const stamp = readDate(item, CREATE_FIELDS);
+        if (stamp === null) continue;
+        const messageId = identity(item.id) || identity(item.message_id) || identity(item.messageId);
+        if (!messageId) continue;
+        const previous = remoteMessages.get(messageId);
+        if (previous && (previous.timestamp !== stamp || previous.role !== role)) {
+          remoteMessages.set(messageId, {timestamp: null, role: "ambiguous"});
+        } else if (!previous) remoteMessages.set(messageId, {timestamp: stamp, role});
+        count++;
+      }
+      return count;
+    }
     const lookup = (map, id) => identity(id) && map.has(id) ? new Date(map.get(id).timestamp) : null;
     const message = (id, options) => {
-      const record = identity(id) ? messages.get(id) : null;
-      if (!record) return null;
+      const record = identity(id) ? (remoteMessages.get(id) || messages.get(id)) : null;
+      if (!record || !Number.isFinite(record.timestamp)) return null;
       if (options !== undefined) {
         const role = options?.role;
         if (!MESSAGE_ROLES.includes(role) || (record.role !== role &&
@@ -420,7 +449,7 @@
       return new Date(record.timestamp);
     };
     refresh();
-    return Object.freeze({refresh, conversation: id => lookup(conversations, id), message, messageAt});
+    return Object.freeze({refresh, conversation: id => lookup(conversations, id), message, messageAt, ingestConversation});
   }
 
   function createAvatarAssignments(count = 16) {

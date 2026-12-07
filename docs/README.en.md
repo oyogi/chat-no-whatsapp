@@ -19,7 +19,7 @@ Installation ends when Firefox restarts. The package is not yet signed by Mozill
 
 ## Usage
 
-Use ChatGPT as usual. The theme includes sidebar search and filters, pictures, message bubbles, emoji and a “typing…” indicator. Times appear when original metadata is available; search filters items already loaded by the site.
+Use ChatGPT as usual. The theme includes sidebar search and filters, pictures, message bubbles, emoji and a “typing…” indicator. Times use original metadata embedded in the page or a read-only request to ChatGPT's own conversation history; unavailable times remain hidden. Search filters items already loaded by the site.
 
 Use the extension's toolbar button to choose a dark, light or system theme and set the assistant's name. **Alt + Shift + W** toggles the appearance. The interface is available in English and Portuguese.
 
@@ -37,6 +37,6 @@ The build creates `.zip` and `.xpi` packages in `dist/`.
 
 ## Privacy and license
 
-Local processing and preferences, with no telemetry or conversation transmission by the extension.
+Local preferences and no telemetry or third-party transmission. Timestamp lookups only contact ChatGPT itself; see the [privacy policy](../PRIVACY.md).
 
 Original code is licensed under [MIT](../LICENSE); third-party resources are covered by the [license notices](../THIRD_PARTY_NOTICES.md). This independent project has no affiliation with OpenAI, WhatsApp or Meta.

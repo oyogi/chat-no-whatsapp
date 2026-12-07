@@ -1,6 +1,6 @@
 # Testes e aceitação
 
-Este documento descreve os procedimentos e a matriz de aceitação da versão **0.7.1**. Os resultados efetivamente executados ficam em [VERIFICATION.md](VERIFICATION.md).
+Este documento descreve os procedimentos e a matriz de aceitação da versão **0.7.2**. Os resultados efetivamente executados ficam em [VERIFICATION.md](VERIFICATION.md).
 
 Os resultados pertencem à versão e ao ambiente registrados no relatório de validação. Os casos manuais abaixo continuam sem execução e não devem ser marcados como aprovados por inferência a partir de fixtures ou replay.
 
@@ -40,7 +40,7 @@ A fixture representa o ramo de atividade que antecede a resposta final. O teste 
 
 Listas de IDs compartilhadas exigem correspondência de autor e identidade inequívoca. A suíte cobre usuário e assistente com horários distintos, correções sem autor, dois candidatos do mesmo papel e prioridade dos props locais. Uma fonte ambígua deve continuar sem horário.
 
-Desde a versão 0.5.0 não existe fallback baseado na primeira exibição. Os testes usam metadados ISO sintéticos, estruturas JSON e frames de hidratação para verificar correspondência por identidade, atualização de registros, exclusão de datas citadas em texto e tratamento de valores ausentes ou inválidos. Há também leitura limitada de props/Fiber acessíveis no elemento da mensagem, com correspondência exata de ID, sem getters nem varredura de estados globais. Horários de atualização da conversa não podem ser usados como horários de envio de mensagens. O parser aceita apenas dados permitidos: não executa os scripts que transportam esses dados, não acessa a rede e não grava histórico.
+Desde a versão 0.5.0 não existe fallback baseado na primeira exibição. Os testes usam metadados ISO sintéticos, estruturas JSON e frames de hidratação para verificar correspondência por identidade, atualização de registros, exclusão de datas citadas em texto e tratamento de valores ausentes ou inválidos. Há também leitura limitada de props/Fiber acessíveis no elemento da mensagem, com correspondência exata de ID, sem getters nem varredura de estados globais. Horários de atualização da conversa não podem ser usados como horários de envio de mensagens. O parser aceita apenas dados permitidos e não executa scripts de hidratação. Se os horários não estiverem no DOM, a extensão pode consultar o histórico da conversa aberta via GET autenticado no próprio ChatGPT; não grava histórico.
 
 A auditoria de referência dos arquivos reais, registrada na 0.5, confirmou **14/14 horários originais de conversas em cada um dos dois snapshots**, com zero scripts executados e zero requisições. No HTML salvo da conversa, havia quatro balões e oito identidades nativas candidatas de mensagem, mas nenhum horário original de mensagem correspondente. O arquivo HTML não conserva as propriedades React mantidas em memória numa sessão ativa. A sidebar pode, portanto, apresentar horário enquanto os balões do replay permanecem sem hora. As fixtures com horários conhecidos demonstram o tratamento dessa entrada; não garantem que toda conta ou página real a forneça.
 
@@ -178,3 +178,12 @@ Decisão sobre a release:
 ```
 
 Não versione dumps de DOM autenticado, perfis do navegador, gravações com conversas privadas ou cabeçalhos de autenticação. Se uma falha depender da estrutura de produção, reduza-a a uma fixture sintética antes de adicioná-la aos testes.
+
+## Regressões da versão 0.7.2
+
+- Trocar repetidamente de chat sem recarregar, inclusive enquanto o editor ou o elemento `main` desaparecem durante a remontagem. O tema deve permanecer ativo e reaparecer sobre os controles recém-criados; rotas de login continuam nativas.
+- Comparar o rodapé das mensagens com datas originais recuperadas do histórico da conversa aberta. A leitura é GET no domínio chatgpt.com, sem armazenamento ou transmissão a terceiros. Os dados só são usados com autor e ID correspondentes; datas faltantes/ambíguas ficam ocultas.
+- Conferir falha de autenticação, resposta vazia, identidade da conversa trocada e paginação limitada: nenhuma falha pode impedir o envio ou destruir o tema.
+- Conferir ícone SVG verde e motivo geométrico de IA no toolbar, popup e manifesto; nenhum acesso remoto para os assets.
+
+Esses testes com fixtures não substituem uma sessão real de produção.

@@ -1,3 +1,17 @@
+# Validação da versão 0.7.2
+
+Data: **2026-12-07**. Correções: navegação entre conversas, horários dos balões e ícone combinado.
+
+- No teste local de integração com Chromium, duas conversas trocaram de rota enquanto o `main` foi removido e recolocado; `data-cv-active` permaneceu ativo, o novo cabeçalho foi montado, e os horários originais do histórico foram colocados nos balões corretos.
+- O teste local usou respostas fictícias e inspecionou a ausência de erros JavaScript. Testes de regressão foram adicionados ao CI para Chromium e Firefox, incluindo validação por autor/ID.
+- O histórico é consultado com GET apenas no domínio do ChatGPT e limitado a dez páginas; a extensão não cria horários artificiais. Quando a API interna exige autenticação, um token obtido na sessão fica apenas em memória.
+- Ícone novo em SVG original, referenciado pelo manifesto e popup.
+- Limitação: a integração com uma sessão autenticada real do ChatGPT **não foi testada**; a API interna pode mudar. A extensão continua sem assinatura da Mozilla.
+
+O relatório a seguir corresponde à versão anterior e é mantido para histórico.
+
+---
+
 # Validação da versão 0.7.1
 
 Data: **2026-12-07**, America/Sao_Paulo. Ambiente local: Linux, Node.js 24.22.3 e Python 3.12.
