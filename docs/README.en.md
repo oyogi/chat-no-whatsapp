@@ -4,7 +4,7 @@ A Firefox extension that gives **chatgpt.com** the appearance of WhatsApp Web wh
 
 [Português](../README.md) · [Repository](https://github.com/oyogi/chat-no-whatsapp)
 
-**0.5.0 · Firefox Desktop 140+ · packages remain unsigned**
+**0.6.0 · Firefox Desktop 140+ · packages remain unsigned**
 
 ![Preview with a fictional conversation](screenshots/demo-dark.png)
 
@@ -19,13 +19,13 @@ The preview uses a test page. [Light theme](screenshots/demo-light.png) · [Vali
 
 Temporary installation ends when Firefox restarts. Permanent installation requires Mozilla signing; see [Publication](AMO.md).
 
-**Coming from 0.4 or earlier?** Disable or remove the old version before installing 0.5. The new identifier is `chat-no-whatsapp@oyogi`; Firefox treats it as a separate extension, without automatic preference migration.
+**Coming from 0.4 or earlier?** Disable or remove the old version before installing the current release. Since 0.5, the identifier is `chat-no-whatsapp@oyogi`; preferences from the previous identity do not migrate automatically. Version 0.6 keeps the same ID as 0.5.
 
 ## Features
 
-- Sidebar search, category filters and locally bundled decorative pictures.
-- Message bubbles, times available from ChatGPT and a compact composer.
-- Emoji and native attachments; voice/video shortcuts when the site offers those actions.
+- Sidebar search, category filters, local pictures and group-style avatars for projects.
+- Message bubbles, available original times and a “typing…” indicator during native processing.
+- Compact editor, emoji and attachments; native actions with their icons and menus, plus voice/video when available.
 - Dark, light and system themes; English and Portuguese interface.
 - WhatsApp tab title and favicon while the theme is enabled.
 - Configurable assistant name and native controls. **Alt + Shift + W** toggles the theme.
@@ -42,7 +42,7 @@ npm run check
 npm run build
 ```
 
-The build creates `dist/chat-no-whatsapp-0.5.0.zip` and `.xpi`, both unsigned. Environment setup, commands, Conventional Commits and tests: [CONTRIBUTING.md](../CONTRIBUTING.md).
+The build creates `dist/chat-no-whatsapp-0.6.0.zip` and `.xpi`, both unsigned. Environment setup, commands, Conventional Commits and tests: [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Privacy and license
 

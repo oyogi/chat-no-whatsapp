@@ -58,6 +58,7 @@ Use an imperative subject that describes the change. Keep unrelated work in sepa
 - Add regression coverage for meaningful behavioral fixes. Do not add tests that merely repeat implementation details.
 - Keep keyboard operation, visible focus, reduced-motion preferences and readable light/dark contrast intact.
 - Keep sidebar categories and shortcuts tied to actual ChatGPT content and actions. Do not add invented contacts, timestamps, calls or unread activity to imitate another service.
+- Copy only allowed SVG geometry for native action icons; keep their original handlers and popups. Read message metadata through exact IDs and bounded local access, without getters or global-store scans.
 - Use dark appearance for new-install defaults while respecting compatible saved preferences. Keep bundled appearance assets and their third-party notices consistent.
 
 ## Private inputs and visual assets
@@ -72,6 +73,6 @@ The extension's original generated icon master is `docs/artwork/extension-icon-m
 
 Update the version consistently, document user-facing changes in [CHANGELOG.md](CHANGELOG.md), and follow [docs/AMO.md](docs/AMO.md). A clean test or lint run is not Mozilla approval. Never describe an unsigned package as permanently installable in Firefox Release.
 
-Version 0.5.0 changes the Gecko ID to `chat-no-whatsapp@oyogi`. Firefox treats it as a separate add-on from the earlier `chatveil@oyogi` identity, so existing installations must be disabled/removed and preferences configured again. Keep the new ID stable for subsequent releases; no cross-ID preference migration is implemented.
+Version 0.5.0 introduced the Gecko ID `chat-no-whatsapp@oyogi`, which 0.6.0 keeps. Firefox treats it as a separate add-on from the earlier `chatveil@oyogi` identity, so installations from 0.4 or earlier must be disabled/removed and preferences configured again. Keep the current ID stable for subsequent releases; no cross-ID preference migration is implemented.
 
 Original code contributions are provided under the project's [MIT license](LICENSE). Documented third-party assets retain their own rights and license exclusions.

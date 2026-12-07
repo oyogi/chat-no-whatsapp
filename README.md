@@ -4,7 +4,7 @@ Extensão para Firefox que dá ao **chatgpt.com** a aparência do WhatsApp Web, 
 
 [English](docs/README.en.md) · [Repositório](https://github.com/oyogi/chat-no-whatsapp)
 
-**0.5.0 · Firefox Desktop 140+ · pacote ainda não assinado**
+**0.6.0 · Firefox Desktop 140+ · pacote ainda não assinado**
 
 ![Prévia com uma conversa fictícia](docs/screenshots/demo-dark.png)
 
@@ -19,13 +19,13 @@ A prévia usa uma página de teste. [Tema claro](docs/screenshots/demo-light.png
 
 A instalação temporária termina ao reiniciar o Firefox. Para instalação permanente, o pacote precisa da assinatura da Mozilla; veja [Publicação](docs/AMO.md).
 
-**Vindo da 0.4 ou anterior?** Desative ou remova a versão antiga antes de instalar a 0.5. O novo identificador é `chat-no-whatsapp@oyogi`; o Firefox a trata como outra extensão, sem migração automática das preferências.
+**Vindo da 0.4 ou anterior?** Desative ou remova a versão antiga antes de instalar a versão atual. Desde a 0.5, o identificador é `chat-no-whatsapp@oyogi`; não há migração automática das preferências da identidade anterior. A 0.6 mantém o mesmo ID da 0.5.
 
 ## Recursos
 
-- Barra lateral com busca, filtros e imagens decorativas locais.
-- Balões de mensagem, horários disponíveis no ChatGPT e campo de composição compacto.
-- Emojis e anexos no editor nativo; atalhos de voz/vídeo quando o site oferece essas ações.
+- Barra lateral com busca, filtros, imagens locais e avatares de grupo para projetos.
+- Balões de mensagem, horários originais disponíveis e indicador “digitando…” durante processamento nativo.
+- Editor compacto, emojis e anexos; atalhos nativos com seus ícones e menus, além de voz/vídeo quando disponíveis.
 - Temas escuro, claro e do sistema; interface em português e inglês.
 - Título e favicon de aba do WhatsApp enquanto o tema está ativo.
 - Nome do assistente e controles nativos configuráveis. **Alt + Shift + W** ativa ou desativa o tema.
@@ -42,7 +42,7 @@ npm run check
 npm run build
 ```
 
-O build gera `dist/chat-no-whatsapp-0.5.0.zip` e `.xpi`, ambos não assinados. Ambiente, comandos, Conventional Commits e testes: [CONTRIBUTING.md](CONTRIBUTING.md).
+O build gera `dist/chat-no-whatsapp-0.6.0.zip` e `.xpi`, ambos não assinados. Ambiente, comandos, Conventional Commits e testes: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Privacidade e licença
 

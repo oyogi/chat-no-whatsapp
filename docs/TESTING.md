@@ -1,8 +1,8 @@
 # Testes e aceitação
 
-Este documento descreve os procedimentos e a matriz de aceitação da versão **0.5.0**. Os resultados executados em **2026-12-06**, America/Sao_Paulo, estão em [VERIFICATION.md](VERIFICATION.md): **30 testes de unidade/contrato**, validador Mozilla com **0 erros, 0 avisos e 0 notices**, **44 casos Chromium** e **22 verificações do XPI intacto em Firefox 161.0.1**. A rodada Chromium incluiu 38 cenários de conteúdo, 1 de metadados e os 5 do popup. Os casos manuais abaixo continuam sem execução e não devem ser marcados como aprovados por inferência a partir de fixtures ou replay.
+Este documento descreve os procedimentos e a matriz de aceitação da versão **0.6.0**. Os gates locais executados em **2026-12-06**, America/Sao_Paulo, estão em [VERIFICATION.md](VERIFICATION.md): **34 testes de unidade/contrato**, validador Mozilla com **0 erros, 0 avisos e 0 notices**, **48 casos Chromium** e **24 verificações do XPI intacto em Firefox 161.0.1**. A rodada Chromium incluiu 42 cenários de conteúdo, 1 de metadados e os 5 do popup. Os casos manuais abaixo continuam sem execução e não devem ser marcados como aprovados por inferência a partir de fixtures ou replay.
 
-O ID Gecko passa a ser **`chat-no-whatsapp@oyogi`**. Desative ou remova a instalação `chatveil@oyogi` antes de testar: são identidades distintas, sem atualização no lugar ou migração automática de preferências.
+O ID Gecko continua sendo **`chat-no-whatsapp@oyogi`**, o mesmo da 0.5. Desative ou remova uma instalação antiga `chatveil@oyogi` antes de testar: aquela identidade, usada até a 0.4, é distinta e não possui migração automática de preferências.
 
 Registre data, versão/commit, sistema, versão do Firefox e resultado de cada caso antes de uma release. Use uma conta e conversas destinadas a teste, sem dados pessoais.
 
@@ -22,9 +22,9 @@ Registre data, versão/commit, sistema, versão do Firefox e resultado de cada c
 
 As referências do ChatGPT fornecidas incluem a página inicial Work e uma conversa Work atual com mensagens, barra lateral, compositor, cartão de pergunta e painel de resultados. As referências do WhatsApp incluem uma conversa aberta. As fixtures versionadas são independentes, com conteúdo e identificadores fictícios; os dumps privados e os estilos da aplicação usados no replay não integram o repositório.
 
-`npm run test:browser` executa todos os projetos configurados quando os navegadores estão disponíveis. A matriz atual do CI contém **38 cenários de conteúdo, 1 de metadados e 5 de popup por navegador**, em Chromium e Firefox: **88 casos previstos**; confira o resultado remoto no commit da release. A configuração da matriz não constitui aprovação.
+`npm run test:browser` executa todos os projetos configurados quando os navegadores estão disponíveis. A matriz atual do CI contém **42 cenários de conteúdo, 1 de metadados e 5 de popup por navegador**, em Chromium e Firefox: **96 casos previstos**. O CI remoto da 0.6.0 ainda não foi conferido; a configuração da matriz não constitui aprovação.
 
-A rodada final usou `CHATVEIL_CHROMIUM_PATH=/tmp/chromium` e aprovou **44 casos em 18,4 s**, com saída em `test-results/chromium-v050-verified/`. O projeto Firefox do Playwright não foi executado localmente; o Firefox foi coberto pelo harness nativo separado. Nem uma captura de fixture nem testes Chromium substituem a aceitação em Firefox com sessão real. Instalações temporárias também não reproduzem integralmente o pedido de permissões de uma instalação assinada.
+A rodada integrada usou `CHATVEIL_CHROMIUM_PATH=/tmp/chromium` e aprovou **48 casos em 20,1 s**. O projeto Firefox do Playwright não foi executado localmente; o harness nativo separado valida o pacote instalado. Nem uma captura de fixture nem testes Chromium substituem a aceitação em Firefox com sessão real. Instalações temporárias também não reproduzem integralmente o pedido de permissões de uma instalação assinada.
 
 ## Regressões do Work atual e replay
 
@@ -36,21 +36,35 @@ A fixture representa o ramo de atividade que antecede a resposta final. O teste 
 
 ### Horários originais
 
-Na versão 0.5.0 não existe fallback baseado na primeira exibição. Os testes usam metadados ISO sintéticos, estruturas JSON e frames de hidratação para verificar correspondência por identidade, atualização de registros, exclusão de datas citadas em texto e tratamento de valores ausentes ou inválidos. Horários de atualização da conversa não podem ser usados como horários de envio de mensagens. O parser aceita apenas dados permitidos: não executa os scripts que transportam esses dados, não acessa a rede e não grava histórico.
+Desde a versão 0.5.0 não existe fallback baseado na primeira exibição. Os testes usam metadados ISO sintéticos, estruturas JSON e frames de hidratação para verificar correspondência por identidade, atualização de registros, exclusão de datas citadas em texto e tratamento de valores ausentes ou inválidos. Na 0.6, há também leitura limitada de props/Fiber acessíveis no elemento da mensagem, com correspondência exata de ID, sem getters nem varredura de estados globais. Horários de atualização da conversa não podem ser usados como horários de envio de mensagens. O parser aceita apenas dados permitidos: não executa os scripts que transportam esses dados, não acessa a rede e não grava histórico.
 
-A auditoria dos arquivos reais fornecidos confirmou **14/14 horários originais de conversas em cada um dos dois snapshots**, com zero scripts executados e zero requisições. No snapshot da conversa, havia quatro balões e oito identidades nativas candidatas de mensagem, mas nenhum horário original de mensagem correspondente. A sidebar pode, portanto, apresentar horário enquanto os balões permanecem sem hora. As fixtures com horários conhecidos demonstram o tratamento dessa entrada; não garantem que toda conta ou página real a forneça.
+A auditoria de referência dos arquivos reais, registrada na 0.5, confirmou **14/14 horários originais de conversas em cada um dos dois snapshots**, com zero scripts executados e zero requisições. No HTML salvo da conversa, havia quatro balões e oito identidades nativas candidatas de mensagem, mas nenhum horário original de mensagem correspondente. O arquivo HTML não conserva as propriedades React mantidas em memória numa sessão ativa. A sidebar pode, portanto, apresentar horário enquanto os balões do replay permanecem sem hora. As fixtures com horários conhecidos demonstram o tratamento dessa entrada; não garantem que toda conta ou página real a forneça.
 
 ### Imagens, ícones e ações
 
 O atlas contém 16 imagens decorativas locais. Conversas adicionais recebem identidades gráficas procedurais distintas, evitando reutilizar uma foto entre os itens carregados. A imagem da conversa selecionada deve corresponder à do cabeçalho, inclusive após reordenar a lista. A associação fica em memória; essas imagens não identificam contatos reais.
 
-Os 18 ícones vetoriais permitidos usam os paths das referências fornecidas e um renderer local sem `innerHTML`. A suíte inclui seleção/cursor, eventos de entrada, desfazer, textarea e envio no seletor de emoji; proxy de voz; ditado em estado ocioso; e substituição/restauração de Enviar e Parar após remontagem de SVGs.
+Os 20 vetores documentados, incluindo wordmark e símbolo de grupo, usam os paths das referências fornecidas e um renderer local sem `innerHTML`. A suíte inclui seleção/cursor, eventos de entrada, desfazer, textarea e envio no seletor de emoji; proxy de voz; ditado em estado ocioso; e substituição/restauração de Enviar e Parar após remontagem de SVGs.
 
 A versão 0.5.0 separa o menu do aplicativo do menu da conversa. As ações delegam aos controles nativos presentes; âncoras temporárias fornecem geometria aos menus de controles ocultos, sem clonar ou mover esses controles. A busca no cabeçalho procura mensagens carregadas e mantém o filtro lateral independente. O cenário de geometria mede ícones transparentes, alinhamento à base no compositor multilinha e centralização do rail.
 
-### Medições do replay
+### Regressões da versão 0.6
 
-O diagnóstico carregou o HTML fornecido e **23 arquivos CSS locais**. Os scripts executáveis foram removidos; enqueues de hidratação necessários aos horários permaneceram como texto em scripts de tipo inerte. Requisições ficaram restritas aos arquivos locais autorizados, e apenas o código da extensão foi executado sobre o DOM capturado.
+Os casos focados medem o wordmark vetorial em 104 × 28 px, a superfície da busca, peso 600 dos filtros e o centro do SVG visível dentro do botão selecionado. Centralizar somente o botão não detecta um ícone deslocado por seu gap interno.
+
+Um status nativo `Processando` liga e desliga o indicador de três pontos, e o cabeçalho acompanha a seleção sem herdar a atividade de outra conversa. O relógio de agendamento permanece abaixo do horário original e afastado do menu no hover. O mesmo nó de progresso é removido e reinserido antes da desativação, verificando que os atributos originais são restaurados também em controles reciclados.
+
+Os testes verificam as duas camadas sobrepostas do avatar de projeto, o handler original da linha, a geometria SVG copiada para atalhos e as opções da seção de projetos. Ícones ausentes recebem fallback semântico ou nenhum ícone; ações distintas não viram automaticamente um balão. Um popup nativo conserva seu fundo original e seu listener de seleção.
+
+### Replay da versão 0.6
+
+O replay atual registrou zero overflow nas janelas de **1477 × 743 px** (escuro), **1366 × 768 px** (claro) e **390 × 844 px** (escuro, barra lateral recolhida). Confirmou wordmark de 104 × 28 px, erro de centralização do SVG selecionado de 0 px nos dois eixos, busca de 40 px, filtros com peso 600, duas camadas no avatar de projeto e compositor de 52 px. O estado de processamento já presente na captura aparece como “digitando…”; relógio e horário original ficam separados por 9 px. A captura não executa as transições da aplicação real.
+
+Os registros privados estão em `test-results/v6-css-actual/`, `test-results/v6-css-actual-1366/` e `test-results/v6-css-actual-390/`. As prévias públicas em `docs/screenshots/` usam somente fixtures fictícias; as imagens da conversa usam viewport de 1440 × 725 px e captura a 4/3×. Medidas e escopo estão em [VERIFICATION.md](VERIFICATION.md).
+
+### Medições do replay de referência 0.5.0
+
+O diagnóstico de referência da 0.5.0 carregou o HTML fornecido e **23 arquivos CSS locais**. As medidas desta subseção são históricas, não um novo resultado da 0.6. Os scripts executáveis foram removidos; enqueues de hidratação necessários aos horários permaneceram como texto em scripts de tipo inerte. Requisições ficaram restritas aos arquivos locais autorizados, e apenas o código da extensão foi executado sobre o DOM capturado.
 
 Em **1477 × 743 pixels CSS**, com captura a 1,3×, foram observadas **17 fotos locais, 14 horários originais laterais, zero horários de mensagem exibidos e duas superfícies de atividade opacas**. O rail mediu 64 px, com oito controles de 40 px perfeitamente centrados e SVGs de 24 px. As linhas mediram 72 px, margem lateral de 10 px e raio de 12 px; os avatares mediram 48 px na lista e 40 px no cabeçalho.
 
@@ -79,11 +93,11 @@ Omita os dois argumentos se `firefox` e `geckodriver` estiverem no `PATH`. `--pa
 
 O harness verifica o popup com APIs reais, gravação e propagação das quatro preferências (`enabled`, `colorScheme`, `contactName`, `nativeControls`), filtro, restauração do DOM e preservação do editor. Inclui Work inicial e atual, quatro balões, barra lateral expandida, cartão de pergunta e compositor alinhado. Também contempla atlas instalado, horários conhecidos/ausentes, emoji com cursor/desfazer e atividade Work com fundo opaco e ação nativa.
 
-A versão 0.5.0 amplia o harness para ícones/centralização, menus distintos com âncora nativa utilizável e busca dentro da conversa. A execução em **Firefox 161.0.1** aprovou **22 verificações**, registradas em `test-results/firefox-v050-final/report.json`. O pacote possui **3318421 bytes**, **23 arquivos** e SHA256 `a2d34278aad911336d2ed1a933c4a8bc3a00f867ce5a0e121c31907467b19706`. O relatório registra `manifest_modified: false`, e seu hash corresponde ao pacote cujas 23 entradas foram comparadas byte a byte com as fontes atuais. O ID é `chat-no-whatsapp@oyogi`. Não altere o manifesto, o ID ou as permissões para fazer o teste passar.
+A versão 0.6.0 amplia o harness para metadados originais acessíveis por props/Fiber na página, isolamento do content script, processamento nativo, wordmark e avatar de projeto. O pacote final passou nas **24/24 verificações** em Firefox 161.0.1, com `manifest_modified: false`; o relatório está em `test-results/firefox-v060-final/report.json`. O XPI e o ZIP têm **3.325.379 bytes**, 23 arquivos e SHA256 **`b85991f342aa21061def2aa8dccff4603ff3381acf858eb2b951c3fc0c346dd4`**. O ID permanece `chat-no-whatsapp@oyogi`. Não altere o manifesto, o ID ou as permissões para fazer o teste passar.
 
 A aba recebe automaticamente o título **WhatsApp** e o favicon local enquanto o tema está ativo em uma página reconhecida. O teste atualiza o título e o ícone nativos durante a navegação e verifica a restauração dos valores mais recentes ao desativar. Não há configuração separada de título ou favicon.
 
-As navegações para `https://chatgpt.com/` recebem HTML sintético via interceptação BiDi; requisições HTTP(S) inesperadas nesses contextos são bloqueadas. Nenhuma conta é acessada, e isso **não testa o ChatGPT de produção**. O relatório JSON inclui hash do XPI, versão efetiva do navegador, verificações, URLs interceptadas e largura real da janela estreita; capturas e logs ficam no mesmo diretório. Serviços internos do próprio Firefox ficam fora do escopo de requisições da página observado pelo BiDi.
+As navegações para `https://chatgpt.com/` recebem HTML sintético via interceptação BiDi; requisições HTTP(S) inesperadas nesses contextos são bloqueadas. Nenhuma conta é acessada, e isso **não testa o ChatGPT de produção**. O relatório JSON inclui hash do XPI, versão efetiva do navegador, verificações, URLs interceptadas e largura real da janela estreita; capturas e logs ficam no mesmo diretório. Nesta execução, a janela estreita mediu **500 × 758 pixels CSS**, separadamente do replay de 390 px. Serviços internos do próprio Firefox ficam fora do escopo de requisições da página observado pelo BiDi.
 
 ## Matriz manual
 
@@ -102,8 +116,11 @@ Use **Aprovado**, **Falhou** ou **Não testado**, com uma observação curta. Qu
 | Histórico virtualizado | Abrir histórico longo, percorrer mensagens antigas e voltar às recentes; repetir durante streaming. | Montagem e desmontagem de turnos não causam mensagens sobrepostas, saltos bloqueantes nem perda de acesso ao compositor. | Não testado |
 | Conteúdo rico e metadados | Pedir lista, tabela, bloco de código e fórmula. Selecionar/copiar texto e usar controles nativos de cópia. | Conteúdo legível e contido; horários não cobrem o texto nem são adicionados à seleção; cópia nativa permanece correta. | Não testado |
 | Imagens das conversas | Carregar mais de 16 conversas, alternar, reordenar e renomear uma delas. | Fotos do atlas e identidades procedurais não se repetem entre as conversas carregadas; o cabeçalho corresponde à conversa selecionada. São imagens decorativas, sem associação a contatos reais. | Não testado |
+| Projetos | Abrir um projeto pela linha e suas opções pelo menu do aplicativo. | Avatar tem foto e símbolo de grupo sobrepostos; os handlers nativos, popup e seleção continuam funcionando. | Não testado |
+| Indicador de processamento | Iniciar e encerrar uma atividade nativa; selecionar outra conversa durante o processamento. | “digitando…” e os três pontos correspondem ao estado nativo da linha; o cabeçalho acompanha a seleção; nenhum contador de não lidas é inventado. | Não testado |
+| Agendamentos | Conferir uma tarefa agendada com horário original, passar o cursor e focar suas ações. | O relógio nativo fica na linha inferior, separado do horário e do chevron; nenhum indicador é convertido em horário inventado. | Não testado |
 | Horário desconhecido | Abrir uma conversa sem metadados de envio verificáveis, navegar, remontar mensagens e recarregar. | Horários desconhecidos permanecem ocultos; a hora atual ou a primeira exibição não é apresentada como horário original; nenhum histórico é persistido. | Não testado |
-| Horário original | Quando a página fornecer metadados semânticos ou de hidratação, comparar horário e origem; incluir uma data citada no texto. | Horário corresponde ao metadado original e à identidade correta; atualização da conversa não vira horário de envio; datas da resposta/código são ignoradas. Registrar Não disponível se faltarem metadados. | Não testado |
+| Horário original | Quando a página fornecer metadados semânticos, de hidratação ou associados ao elemento da mensagem, comparar horário e origem; incluir uma data citada no texto. | Horário corresponde ao metadado original e ao ID exato; atualização da conversa não vira horário de envio; datas da resposta/código são ignoradas. Registrar Não disponível se faltarem metadados. | Não testado |
 | Emoji e editor | Colocar o cursor no meio de um rascunho, selecionar parte do texto, inserir emoji, desfazer e enviar; repetir com teclado e Escape. | Inserção ocorre na seleção nativa; desfazer e eventos de entrada funcionam; Escape devolve o foco; abrir o seletor não envia a mensagem. | Não testado |
 | Anexos | Anexar um arquivo fictício, se disponível, e removê-lo antes de enviar. | Seletor, miniatura e remoção continuam acessíveis. | Não testado |
 | Menus e ferramentas | Abrir o menu do aplicativo e o da conversa por mouse/teclado; acionar modelo, resumo e demais ações disponíveis com controles extras ocultos. | Os menus têm escopos distintos; a ação nativa é acionada uma vez, abre em posição utilizável e restaura foco/âncora ao fechar; controles extras ainda podem ser exibidos. | Não testado |
@@ -123,7 +140,7 @@ Use **Aprovado**, **Falhou** ou **Não testado**, com uma observação curta. Qu
 | Estado desconhecido | Abrir recurso não coberto, como uma visualização especial disponível na conta. | Tema pode ser desativado; funções nativas não ficam irrecuperáveis. | Não testado |
 | Privacidade | Inspecionar console/rede da extensão e armazenamento após usar avatares, horários e emoji. | Nenhum envio da extensão; imagens vêm do pacote e armazenamento contém apenas preferências, sem histórico de mensagens ou horários. Separar a rede do site da extensão. | Não testado |
 | Reinício temporário | Reiniciar Firefox após instalação via about:debugging. | Extensão temporária é removida conforme o comportamento do Firefox. | Não testado |
-| Mudança de identidade | Em perfil de teste com 0.4 ou anterior, desativar/remover o complemento antigo e instalar a 0.5. | Novo ID `chat-no-whatsapp@oyogi`; não há dois temas ativos nem promessa de migração automática das preferências. | Não testado |
+| Atualização de identidade | Atualizar uma instalação 0.5 para 0.6; em perfil com 0.4 ou anterior, remover primeiro o complemento antigo. | A 0.5 e a 0.6 usam `chat-no-whatsapp@oyogi` e o mesmo formato de preferências; não há dois temas ativos nem promessa de migração entre IDs distintos. | Não testado |
 | Instalação assinada | Depois da assinatura, instalar em perfil novo, conferir permissões e reiniciar. | Permissões correspondem à descrição e instalação persiste. | Não testado |
 
 ## Registro de resultado

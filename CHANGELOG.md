@@ -2,6 +2,25 @@
 
 Notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.6.0 — 2026-12-06
+
+Development release; packages remain unsigned and no AMO submission is claimed.
+
+### Changed
+
+- Matched the sidebar wordmark, search surface and filter typography to the reference; centered the visible rail SVGs and removed the dark composer-footer gradient.
+- Preserved native action icons in shortcut menus, with semantic fallbacks instead of a generic chat symbol. Included project-section options and kept native popups and dialogs usable with their original styling.
+- Added a three-dot “typing…” indicator driven by native processing or generation signals, with the selected conversation reflected in the header. Native scheduled-task icons sit below the timestamp and clear of hover actions; no unread counts are invented.
+- Gave project rows overlapping photo/group avatars while retaining their native navigation handlers.
+- Extended original message-time lookup to bounded metadata attached to the exact message element. Reads avoid getters, global stores and network requests; missing times remain hidden.
+- Restored tracked attributes before releasing detached native nodes, so recycled controls retain their original baseline when the theme is disabled.
+- Kept the extension ID `chat-no-whatsapp@oyogi` and the existing preference format. The repository remains public and GitHub recognizes the canonical MIT license; documented third-party artwork exclusions still apply.
+
+### Validation scope
+
+- Focused regressions cover geometry, processing transitions, native project controls, icon copying and restoration. Final release evidence belongs in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+- Synthetic tests and inert snapshot replays remain separate from live authenticated-session acceptance. No extra permissions, persistent conversation history or data transmission were added.
+
 ## 0.5.0 — 2026-12-06
 
 Development release with public source; packages remain unsigned and no AMO submission is claimed.
