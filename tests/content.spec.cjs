@@ -27,7 +27,7 @@ async function loadFixture(page, name = 'classic-chat', options = {}) {
     }
     const assetName = path.basename(url.pathname);
     const localAsset = path.join(extension, 'assets', assetName);
-    if (/^(?:wallpaper\.svg|whatsapp-tab\.webp|icon(?:-\d+)?\.(?:svg|png))$/.test(assetName) && fs.existsSync(localAsset)) {
+    if (/^(?:wallpaper\.svg|whatsapp-tab\.webp|chat-avatars\.png|icon(?:-\d+)?\.(?:svg|png))$/.test(assetName) && fs.existsSync(localAsset)) {
       const contentType = assetName.endsWith('.svg') ? 'image/svg+xml' : assetName.endsWith('.webp') ? 'image/webp' : 'image/png';
       return route.fulfill({ status: 200, path: localAsset, contentType });
     }
@@ -77,6 +77,7 @@ async function loadFixture(page, name = 'classic-chat', options = {}) {
     // This testing bridge belongs only to this fixture, never to the extension.
     window.__chatveilTest = {
       setSettings: patch => set({ chatveilSettings: { ...values.chatveilSettings, ...patch } }),
+      getStoredValues: () => clone(values),
     };
   }, {
     initial: { ...defaultSettings, ...options.settings },
@@ -84,6 +85,7 @@ async function loadFixture(page, name = 'classic-chat', options = {}) {
     failStorage: Boolean(options.failStorage),
   });
   await page.goto('https://chatgpt.com/', { waitUntil: 'domcontentloaded' });
+  if (options.beforeTheme) await options.beforeTheme(page);
   await page.evaluate(() => {
     // Preserve references and every original attribute so disabling can be
     // checked against the untouched native page, not a re-created approximation.
@@ -219,7 +221,7 @@ test('streamed responses keep their native nodes and event handlers', async ({ p
       await new Promise(resolve => setTimeout(resolve, 20));
     }
   });
-  await expect(response).toHaveText('Here is a streamed response.');
+  await expect(response.locator('p')).toHaveText('Here is a streamed response.');
   expect(await page.evaluate(() => {
     const original = window.fixture.stream;
     return original.response === document.querySelector('[data-testid="conversation-turn-5"] [data-message-author-role]') &&
@@ -793,3 +795,420 @@ for (const width of [1366, 390]) {
     await expect(question).toBeVisible();
   });
 }
+
+test('message and row times prefer explicit native metadata and ignore dates quoted in markdown', async ({ page }) => {
+  const observed = '2026-12-06T21:35:00.000Z';
+  await page.clock.setFixedTime(new Date(observed));
+  await loadFixture(page, 'work-thread');
+  const nativeUser = page.locator('[data-user-message-bubble][data-created-at]');
+  const nativeRow = page.locator('[data-sidebar-archive-chatgpt-id="fixture-alpha"]');
+  const userTime = nativeUser.locator(':scope > .cv-message-meta > time.cv-message-time');
+  const rowTime = nativeRow.locator(':scope > time.cv-row-time');
+  await expect(userTime).toHaveAttribute('data-cv-time-source', 'native');
+  await expect(userTime).toHaveAttribute('datetime', '2026-12-06T18:04:00.000Z');
+  await expect(rowTime).toHaveAttribute('data-cv-time-source', 'native');
+  await expect(rowTime).toHaveAttribute('datetime', '2026-12-05T13:20:00.000Z');
+  expect((await userTime.innerText()).trim()).not.toBe('');
+  const timestampLayout = await nativeUser.evaluate(node => {
+    const bubble = node.getBoundingClientRect();
+    const metadata = node.querySelector('.cv-message-meta').getBoundingClientRect();
+    const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, {
+      acceptNode: value => value.parentElement.closest('[data-cv-owned]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+    }).nextNode();
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    return {
+      inside: metadata.left >= bubble.left - 1 && metadata.right <= bubble.right + 1 &&
+        metadata.top >= bubble.top - 1 && metadata.bottom <= bubble.bottom + 1,
+      overlapsText: [...range.getClientRects()].some(rect =>
+        Math.min(rect.right, metadata.right) - Math.max(rect.left, metadata.left) > 1 &&
+        Math.min(rect.bottom, metadata.bottom) - Math.max(rect.top, metadata.top) > 1),
+    };
+  });
+  expect(timestampLayout, 'The time and decorative ticks must fit without covering message text').toEqual({ inside: true, overlapsText: false });
+  await expect(nativeUser.locator('.cv-message-checks')).toHaveAttribute('aria-hidden', 'true');
+
+  const assistant = page.locator('[data-chatgpt-assistant-response][data-chatgpt-search-unit-key="fixture-assistant-2"]');
+  const time = assistant.locator(':scope > .cv-message-meta > time.cv-message-time');
+  await expect(time).toHaveAttribute('data-cv-time-source', 'observed');
+  await expect(time).toHaveAttribute('datetime', observed);
+  await expect(time).toHaveAttribute('title', /First displayed in this session/i);
+  await expect(time).toHaveAttribute('aria-label', /original time unavailable/i);
+  await expect(assistant.locator('[data-markdown-text-style] time')).toHaveAttribute('datetime', '2024-01-02T09:12:00.000Z');
+  await expect(assistant.locator('[data-markdown-text-style] time')).not.toHaveAttribute('data-cv-time-source', /.*/);
+
+  // A later native metadata update must replace the observation fallback.
+  await assistant.evaluate(node => node.setAttribute('data-created-at', '2026-12-06T18:10:00.000Z'));
+  await expect(time).toHaveAttribute('data-cv-time-source', 'native');
+  await expect(time).toHaveAttribute('datetime', '2026-12-06T18:10:00.000Z');
+  await nativeRow.evaluate(node => node.setAttribute('data-updated-at', '2026-12-06T18:11:00.000Z'));
+  await expect(rowTime).toHaveAttribute('datetime', '2026-12-06T18:11:00.000Z');
+  await expect(assistant.locator(':scope > .cv-message-meta')).toHaveCount(1);
+});
+
+test('observed times stay fixed across rescans, theme toggles and native Work remounts without storage', async ({ page }) => {
+  const firstSeen = '2026-12-06T21:35:00.000Z';
+  await page.clock.setFixedTime(new Date(firstSeen));
+  await loadFixture(page, 'work-thread');
+  const assistant = page.locator('[data-chatgpt-assistant-response][data-chatgpt-search-unit-key="fixture-assistant-2"]');
+  const messageTime = assistant.locator(':scope > .cv-message-meta > time.cv-message-time');
+  const row = page.locator('[data-sidebar-archive-chatgpt-id="fixture-beta"]');
+  const rowTime = row.locator(':scope > time.cv-row-time');
+  await expect(messageTime).toHaveAttribute('datetime', firstSeen);
+  await expect(rowTime).toHaveAttribute('datetime', firstSeen);
+  const initial = { message: await messageTime.innerText(), row: await rowTime.innerText() };
+
+  await page.clock.setFixedTime(new Date('2026-12-06T23:55:00.000Z'));
+  await row.locator('[data-thread-title]').evaluate(node => { node.textContent = 'Título renomeado'; });
+  await preferences(page, { colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-cv-theme', 'dark');
+  await expect(messageTime).toHaveAttribute('datetime', firstSeen);
+  await expect(rowTime).toHaveAttribute('datetime', firstSeen);
+  await expect(messageTime).toHaveText(initial.message);
+  await expect(rowTime).toHaveText(initial.row);
+
+  // Simulate React remounting the same logical native message without copying
+  // any extension nodes or marker attributes into the replacement.
+  await assistant.evaluate(node => {
+    const replacement = node.cloneNode(true);
+    for (const owned of replacement.querySelectorAll('[data-cv-owned]')) owned.remove();
+    for (const child of [replacement, ...replacement.querySelectorAll('*')]) {
+      for (const attribute of [...child.attributes]) if (attribute.name.startsWith('data-cv-')) child.removeAttribute(attribute.name);
+    }
+    node.replaceWith(replacement);
+  });
+  await expect(messageTime).toHaveAttribute('datetime', firstSeen);
+  await expect(assistant.locator(':scope > .cv-message-meta')).toHaveCount(1);
+  await preferences(page, { enabled: false });
+  await expect(page.locator('.cv-message-meta, .cv-row-time, .cv-row-avatar')).toHaveCount(0);
+  await preferences(page, { enabled: true });
+  await expect(messageTime).toHaveAttribute('datetime', firstSeen);
+  await expect(rowTime).toHaveAttribute('datetime', firstSeen);
+  await expect(row.locator(':scope > .cv-row-avatar')).toHaveCount(1);
+  await expect(row.locator(':scope > .cv-row-time')).toHaveCount(1);
+
+  const stored = await page.evaluate(() => window.__chatveilTest.getStoredValues());
+  expect(Object.keys(stored)).toEqual(['chatveilSettings']);
+  expect(Object.keys(stored.chatveilSettings).sort()).toEqual(['colorScheme', 'contactName', 'enabled', 'nativeControls']);
+  const nativeCitation = assistant.locator('.fixture-citation-icon');
+  await expect(nativeCitation).toHaveAttribute('src', /^data:image\/svg\+xml,/);
+});
+
+test('decorative avatars use the local atlas and stay consistent with the selected native conversation', async ({ page }) => {
+  const atlasResponses = [];
+  const remoteImages = [];
+  page.on('response', response => {
+    if (new URL(response.url()).pathname.endsWith('/chat-avatars.png')) atlasResponses.push(response.status());
+  });
+  page.on('request', request => {
+    if (request.resourceType() === 'image' && /^https?:/.test(request.url()) && new URL(request.url()).origin !== 'https://chatgpt.com') remoteImages.push(request.url());
+  });
+  await loadFixture(page, 'work-thread');
+  const alpha = page.locator('[data-sidebar-archive-chatgpt-id="fixture-alpha"]');
+  const headerPhoto = page.locator('.cv-chat-header .cv-avatar .cv-photo');
+  const photo = alpha.locator(':scope > .cv-row-avatar .cv-photo');
+  await expect(photo).toHaveCount(1);
+  await expect(headerPhoto).toHaveCount(1);
+  const appearance = locator => locator.evaluate(node => ({
+    index: node.getAttribute('data-cv-avatar'),
+    image: getComputedStyle(node).backgroundImage,
+    position: getComputedStyle(node).backgroundPosition,
+  }));
+  const first = await appearance(photo);
+  expect(Number(first.index)).toBeGreaterThanOrEqual(0);
+  expect(Number(first.index)).toBeLessThan(16);
+  expect(first.image).toMatch(/https:\/\/chatgpt\.com\/[^\"]*assets\/chat-avatars\.png/);
+  expect(await appearance(headerPhoto)).toEqual(first);
+  await expect.poll(() => atlasResponses.length).toBeGreaterThan(0);
+  expect(atlasResponses.every(status => status === 200)).toBe(true);
+  expect(remoteImages).toEqual([]);
+
+  await alpha.locator('[data-thread-title]').evaluate(node => { node.textContent = 'Conversa renomeada'; });
+  await preferences(page, { colorScheme: 'dark' });
+  expect(await appearance(photo)).toEqual(first);
+  const options = await page.locator('[data-sidebar-archive-chatgpt-id]').evaluateAll(rows => rows.map(row => ({
+    href: row.querySelector('a[href]')?.getAttribute('href'),
+    index: row.querySelector('.cv-photo')?.getAttribute('data-cv-avatar'),
+  })));
+  const next = options.find(option => option.href && option.index !== first.index);
+  expect(next, 'Different conversations should have a useful variety of decorative avatars').toBeTruthy();
+  await page.evaluate(href => {
+    for (const link of document.querySelectorAll('#app-shell-sidebar a[aria-current]')) link.removeAttribute('aria-current');
+    document.querySelector(`#app-shell-sidebar a[href="${href}"]`).setAttribute('aria-current', 'page');
+    history.pushState({}, '', href);
+    document.querySelector('#app-shell-sidebar').append(document.createElement('span'));
+  }, next.href);
+  await expect(headerPhoto).toHaveAttribute('data-cv-avatar', next.index);
+  const counts = await page.locator('[data-cv-chat-row]').evaluateAll(rows => rows.map(row => ({
+    avatars: row.querySelectorAll(':scope > .cv-row-avatar').length,
+    times: row.querySelectorAll(':scope > .cv-row-time').length,
+  })));
+  expect(counts.every(count => count.avatars === 1 && count.times === 1)).toBe(true);
+  expect(remoteImages).toEqual([]);
+});
+
+test('emoji insertion preserves the native contenteditable caret, input events, undo and submit handler', async ({ page }) => {
+  await loadFixture(page, 'work-thread');
+  const editor = page.locator('[data-composer-markdown]');
+  await editor.fill('Olá mundo.');
+  await editor.evaluate(node => {
+    window.fixture.emojiInputEvents = [];
+    node.addEventListener('input', event => window.fixture.emojiInputEvents.push(event.inputType));
+    const range = document.createRange();
+    const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT).nextNode();
+    range.setStart(text, 4);
+    range.collapse(true);
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  const trigger = page.locator('.cv-emoji-button');
+  await trigger.click();
+  const picker = page.locator('.cv-emoji-popover[role="dialog"]');
+  await expect(picker).toBeVisible();
+  await picker.locator('[data-cv-emoji="🙂"]').click();
+  await expect(editor).toHaveText('Olá 🙂mundo.');
+  await expect(editor).toBeFocused();
+  await expect(picker).toBeHidden();
+  expect(await page.evaluate(() => window.fixture.emojiInputEvents.length)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.fixture.sends)).toBe(0);
+  expect(await page.evaluate(() => window.fixture.editor === document.querySelector('[data-composer-markdown]'))).toBe(true);
+  await page.keyboard.press('Control+z');
+  await expect(editor).toHaveText('Olá mundo.');
+  await trigger.click();
+  await picker.locator('[data-cv-emoji="🙂"]').click();
+  await expect(editor).toHaveText('Olá 🙂mundo.');
+  await page.locator('form[data-chatgpt-composer] button[type="submit"]').click();
+  expect(await page.evaluate(() => window.fixture.sends)).toBe(1);
+  expect(await page.evaluate(() => window.fixture.lastMessage)).toBe('Olá 🙂mundo.');
+});
+
+test('emoji picker restores keyboard focus on Escape and preserves the native attachment control', async ({ page }) => {
+  await loadFixture(page, 'work-home');
+  const attach = page.getByRole('button', { name: 'Adicionar arquivos e mais', exact: true });
+  await attach.evaluate(node => {
+    window.fixture.attachmentClicks = 0;
+    window.fixture.attachmentNode = node;
+    node.addEventListener('click', () => { window.fixture.attachmentClicks += 1; });
+  });
+  const trigger = page.locator('.cv-emoji-button');
+  await expect(trigger).toHaveCount(1);
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const picker = page.locator('.cv-emoji-popover[role="dialog"]');
+  await expect(picker).toBeVisible();
+  await expect(picker.locator('.cv-emoji-choice').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await preferences(page, { colorScheme: 'dark' });
+  await preferences(page, { nativeControls: true });
+  await expect(trigger).toHaveCount(1);
+  await expect(attach).toHaveCount(1);
+  await attach.click();
+  expect(await page.evaluate(() => window.fixture.attachmentClicks)).toBe(1);
+  expect(await page.evaluate(() => window.fixture.attachmentNode === document.querySelector('[data-composer-navigation-target="add-context"]'))).toBe(true);
+  expect(await page.evaluate(() => window.fixture.sends)).toBe(0);
+  await preferences(page, { enabled: false });
+  await expect(page.locator('.cv-emoji-button, .cv-emoji-popover')).toHaveCount(0);
+  await expect(attach).toBeVisible();
+});
+
+test('emoji insertion replaces a native textarea selection and dispatches input without submitting', async ({ page }) => {
+  // Older ChatGPT layouts used a textarea in this same native footer. Keep the
+  // classic shell and handlers; change only the editor representation.
+  const html = fs.readFileSync(path.join(__dirname, 'fixtures/classic-chat.html'), 'utf8')
+    .replace(/<div id="prompt-textarea"[^>]*><\/div>/,
+      '<textarea id="prompt-textarea" aria-label="Message ChatGPT">A small draft.</textarea>')
+    .replace('window.fixture.editor.textContent.trim()', 'window.fixture.editor.value')
+    .replace("window.fixture.form = document.getElementById('native-composer');",
+      "window.fixture.form = document.getElementById('native-composer');\nwindow.fixture.inputs = 0;\nwindow.fixture.editor.addEventListener('input', () => window.fixture.inputs++);");
+  await loadFixture(page, 'unused', { html });
+  const editor = page.locator('textarea');
+  await editor.focus();
+  await editor.evaluate(node => node.setSelectionRange(2, 7));
+  await page.locator('.cv-emoji-button').click();
+  await page.locator('.cv-emoji-popover [data-cv-emoji="🙂"]').click();
+  await expect(editor).toHaveValue('A 🙂 draft.');
+  await expect(editor).toBeFocused();
+  expect(await page.evaluate(() => window.fixture.inputs)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.fixture.sends)).toBe(0);
+  expect(await editor.evaluate(node => [node.selectionStart, node.selectionEnd])).toEqual([4, 4]);
+  await preferences(page, { enabled: false });
+  await expect(editor).toHaveValue('A 🙂 draft.');
+  await expect(editor).toHaveAttribute('aria-label', 'Message ChatGPT');
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  expect(await page.evaluate(() => window.fixture.sends)).toBe(1);
+  expect(await page.evaluate(() => window.fixture.lastMessage)).toBe('A 🙂 draft.');
+});
+
+test('live Work activity has its own bubble before the final response and grows without replacing native controls', async ({ page }, testInfo) => {
+  await loadFixture(page, 'work-thread', {
+    beforeTheme: async fixturePage => fixturePage.evaluate(() => {
+      const response = document.querySelector('[data-chatgpt-assistant-response][data-chatgpt-search-unit-key="fixture-assistant-2"]');
+      window.fixture.pendingFinal = response.parentElement;
+      window.fixture.pendingFinal.remove();
+    }),
+  });
+  const activity = page.locator('#fixture-live-activity');
+  await expect(activity).toHaveAttribute('data-cv-stream', /.*/);
+  await expect(activity).not.toHaveAttribute('data-cv-message', /.*/);
+  await expect(page.locator('[data-cv-message]')).toHaveCount(3);
+  expect(await activity.evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  expect(await activity.evaluate(node => getComputedStyle(node.parentElement).display)).toBe('contents');
+  await expect(activity.locator('[data-cv-message], [data-cv-editor], form')).toHaveCount(0);
+  const firstHeight = (await activity.boundingBox()).height;
+  await page.evaluate(() => {
+    window.fixture.activityText.appendData(' Conferindo a organização e mantendo os controles disponíveis.'.repeat(8));
+    const next = document.createElement('p');
+    next.textContent = 'A revisão avançou para a próxima etapa.';
+    window.fixture.activity.querySelector('.current-stream-progress').append(next);
+  });
+  await expect.poll(async () => (await activity.boundingBox()).height - firstHeight).toBeGreaterThan(20);
+  expect(await page.evaluate(() => window.fixture.activity === document.getElementById('fixture-live-activity') &&
+    window.fixture.activityText === window.fixture.activity.querySelector('p').firstChild)).toBe(true);
+  await activity.getByRole('button', { name: 'Mostrar itens revisados', exact: true }).click();
+  expect(await page.evaluate(() => window.fixture.activityClicks)).toBe(1);
+
+  await page.evaluate(() => {
+    const spacing = window.fixture.activity.closest('[data-spacing]');
+    spacing.append(window.fixture.pendingFinal);
+  });
+  const final = page.locator('[data-chatgpt-assistant-response][data-chatgpt-search-unit-key="fixture-assistant-2"]');
+  await expect(final).toHaveAttribute('data-cv-message', 'assistant');
+  await expect(page.locator('[data-cv-message]')).toHaveCount(4);
+  await expect(page.locator('[data-cv-stream]')).toHaveCount(1);
+  await expect(final.locator('[data-cv-stream]')).toHaveCount(0);
+  const geometry = await page.evaluate(() => {
+    const turn = window.fixture.activity.closest('[data-virtualized-turn]');
+    const rect = node => {
+      const box = node.getBoundingClientRect();
+      return { top: box.top, bottom: box.bottom };
+    };
+    return {
+      turn: rect(turn), user: rect(turn.querySelector('[data-user-message-bubble]')),
+      activity: rect(window.fixture.activity), final: rect(turn.querySelector('[data-chatgpt-assistant-response]')),
+      prefix: getComputedStyle(document.querySelector('.current-virtual-window')).marginTop,
+    };
+  });
+  expect(geometry.activity.top).toBeGreaterThanOrEqual(geometry.user.bottom);
+  expect(geometry.final.top).toBeGreaterThanOrEqual(geometry.activity.bottom);
+  expect(geometry.final.bottom).toBeLessThanOrEqual(geometry.turn.bottom + 1);
+  expect(geometry.prefix).toBe('180px');
+  await expectNoHorizontalPageOverflow(page);
+  await page.screenshot({ path: testInfo.outputPath('work-live-activity.png'), fullPage: true, caret: 'initial' });
+  await preferences(page, { enabled: false });
+  await expect(page.locator('[data-cv-stream], [data-cv-owned]')).toHaveCount(0);
+  const differences = await page.evaluate(() => window.__nativeNodes.filter(({ node, attributes }) =>
+    JSON.stringify(attributes) !== JSON.stringify([...node.attributes].map(attribute => [attribute.name, attribute.value]).sort())
+  ).map(({ node }) => node.tagName));
+  expect(differences, 'Activity styling must restore all original native attributes').toEqual([]);
+  expect(await page.evaluate(() => window.fixture.activity.isConnected && window.fixture.pendingFinal.isConnected)).toBe(true);
+  // Restoring the intentionally fixed native turn sizes does not run the real
+  // application's virtualizer callbacks. Verify the retained listener directly;
+  // a real pointer click was already exercised while the theme was active.
+  await activity.getByRole('button', { name: 'Mostrar itens revisados', exact: true }).evaluate(node => node.click());
+  expect(await page.evaluate(() => window.fixture.activityClicks)).toBe(2);
+});
+
+test('header voice action delegates once to the native control and Send to Stop reuse restores the native icon', async ({ page }) => {
+  await loadFixture(page, 'work-thread');
+  await expect(page.locator('.cv-header-voice')).toHaveCount(0);
+  await page.evaluate(() => {
+    const voice = document.createElement('button');
+    voice.id = 'fixture-native-voice';
+    voice.type = 'button';
+    voice.setAttribute('aria-label', 'Start voice mode');
+    voice.textContent = 'Voice';
+    window.fixture.voice = voice;
+    window.fixture.voiceClicks = 0;
+    voice.addEventListener('click', () => { window.fixture.voiceClicks += 1; });
+    document.querySelector('[data-composer-trailing-controls]').append(voice);
+    const send = document.querySelector('form[data-chatgpt-composer] button[type="submit"]');
+    send.id = 'fixture-reused-send';
+    window.fixture.sendButton = send;
+    window.fixture.stopClicks = 0;
+    send.addEventListener('click', () => {
+      if (send.getAttribute('data-testid') === 'stop-button') window.fixture.stopClicks += 1;
+    });
+  });
+  const proxy = page.locator('.cv-header-voice');
+  const voice = page.locator('#fixture-native-voice');
+  await expect(proxy).toBeVisible();
+  await expect(voice).toBeHidden();
+  await proxy.click();
+  expect(await page.evaluate(() => window.fixture.voiceClicks)).toBe(1);
+  expect(await page.evaluate(() => window.fixture.sends)).toBe(0);
+  await preferences(page, { nativeControls: true });
+  await expect(voice).toBeVisible();
+  await voice.click();
+  expect(await page.evaluate(() => window.fixture.voiceClicks)).toBe(2);
+  await preferences(page, { nativeControls: false });
+  await expect(voice).toBeHidden();
+  await voice.evaluate(node => { node.disabled = true; });
+  await expect(proxy).toBeHidden();
+  await voice.evaluate(node => { node.disabled = false; });
+  await expect(proxy).toBeVisible();
+  await expect(voice).toBeHidden();
+  await proxy.click();
+  expect(await page.evaluate(() => window.fixture.voiceClicks)).toBe(3);
+  expect(await page.evaluate(() => window.fixture.voice === document.getElementById('fixture-native-voice'))).toBe(true);
+
+  const send = page.locator('#fixture-reused-send');
+  await expect(send.locator(':scope > .cv-replacement-glyph[data-cv-glyph="send"]')).toHaveCount(1);
+  await expect(send.locator(':scope > svg')).toBeHidden();
+  await send.evaluate(node => {
+    node.type = 'button';
+    node.setAttribute('aria-label', 'Stop generating');
+    node.setAttribute('data-testid', 'stop-button');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '20'); svg.setAttribute('height', '20');
+    const square = document.createElementNS(svg.namespaceURI, 'rect');
+    square.setAttribute('x', '6'); square.setAttribute('y', '6');
+    square.setAttribute('width', '12'); square.setAttribute('height', '12');
+    svg.append(square);
+    node.querySelector(':scope > svg').replaceWith(svg);
+  });
+  await expect(send.locator(':scope > .cv-replacement-glyph')).toHaveCount(0);
+  await expect(send).not.toHaveAttribute('data-cv-send-control', /.*/);
+  await expect(send.locator(':scope > svg')).toBeVisible();
+  await expect(send.locator(':scope > svg')).not.toHaveAttribute('data-cv-native-glyph', /.*/);
+  await send.click();
+  expect(await page.evaluate(() => window.fixture.stopClicks)).toBe(1);
+  expect(await page.evaluate(() => window.fixture.sends)).toBe(0);
+
+  await send.evaluate(node => {
+    node.type = 'submit';
+    node.setAttribute('aria-label', 'Enviar');
+    node.setAttribute('data-testid', 'send-button');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '20'); svg.setAttribute('height', '20');
+    const path = document.createElementNS(svg.namespaceURI, 'path');
+    path.setAttribute('d', 'M12 4v16M5 11l7-7 7 7');
+    svg.append(path);
+    node.querySelector(':scope > svg').replaceWith(svg);
+  });
+  await expect(send.locator(':scope > .cv-replacement-glyph[data-cv-glyph="send"]')).toHaveCount(1);
+  await expect(send.locator(':scope > svg')).toBeHidden();
+  // React may replace only the native icon while retaining the Send button.
+  await send.evaluate(node => {
+    const original = node.querySelector(':scope > svg');
+    const remounted = original.cloneNode(true);
+    remounted.removeAttribute('data-cv-native-glyph');
+    original.replaceWith(remounted);
+  });
+  await expect(send.locator(':scope > svg')).toBeHidden();
+  await expect(send.locator(':scope > .cv-replacement-glyph')).toHaveCount(1);
+  await page.locator('[data-composer-markdown]').fill('Native actions remain connected.');
+  await send.click();
+  expect(await page.evaluate(() => window.fixture.sends)).toBe(1);
+  expect(await page.evaluate(() => window.fixture.lastMessage)).toBe('Native actions remain connected.');
+  expect(await page.evaluate(() => window.fixture.sendButton === document.getElementById('fixture-reused-send'))).toBe(true);
+  await preferences(page, { enabled: false });
+  await expect(page.locator('.cv-header-voice, .cv-replacement-glyph')).toHaveCount(0);
+  await expect(voice).toBeVisible();
+  await expect(send.locator(':scope > svg')).toBeVisible();
+});

@@ -183,6 +183,13 @@ try:
     assert evaluate("return browser.runtime.getManifest().version") == manifest["version"]
     passed("popup runs with real browser APIs", {"runtime_id": extension.id})
     driver.save_screenshot(str(OUTPUT / "firefox-popup.png"))
+    atlas = driver.execute_async_script(
+        "const done=arguments[arguments.length-1];const image=new Image();"
+        "image.onload=()=>done({width:image.naturalWidth,height:image.naturalHeight});"
+        "image.onerror=()=>done({error:true});image.src=browser.runtime.getURL('assets/chat-avatars.png');"
+    )
+    assert atlas == {"width": 1254, "height": 1254}
+    passed("bundled avatar atlas decodes from the installed extension", atlas)
 
     # A fresh install defaults to dark. Select a different value first so a
     # native change event really occurs and exercises the storage writer.
@@ -275,6 +282,32 @@ try:
     assert widths["composer"] > widths["main"] * 0.9
     assert driver.title == "WhatsApp"
     passed("current Work thread has real message bubbles, full sidebar and aligned native composer", widths)
+    metadata = evaluate("const photos=[...document.querySelectorAll('.cv-row-avatar .cv-photo')];const times=[...document.querySelectorAll('.cv-message-time')];return {photos:photos.length,rows:document.querySelectorAll('[data-cv-chat-row]').length,times:times.length,native:times.filter(n=>n.dataset.cvTimeSource==='native').length,observed:times.filter(n=>n.dataset.cvTimeSource==='observed'&&n.title.includes('original')).length,local:photos.every(n=>getComputedStyle(n).backgroundImage.includes('/assets/chat-avatars.png'))}")
+    assert metadata["photos"] == metadata["rows"] and metadata["photos"] > 0
+    assert metadata["times"] == 4 and metadata["native"] == 1 and metadata["observed"] == 3
+    assert metadata["local"]
+    passed("chat pictures and source-labelled native or observed times decorate the live DOM", metadata)
+
+    editor = driver.find_element(By.CSS_SELECTOR, '[data-composer-markdown]')
+    editor.click()
+    editor.send_keys(Keys.CONTROL, "a", Keys.NULL)
+    editor.send_keys("Hello world")
+    evaluate("const e=window.fixture.editor;const t=document.createTreeWalker(e,NodeFilter.SHOW_TEXT).nextNode();const r=document.createRange();r.setStart(t,6);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r);")
+    driver.find_element(By.CSS_SELECTOR, '.cv-emoji-button').click()
+    driver.find_element(By.CSS_SELECTOR, '[data-cv-emoji="🙂"]').click()
+    assert editor.text == "Hello 🙂world"
+    assert evaluate("return window.fixture.sends") == 0
+    editor.send_keys(Keys.CONTROL, "z", Keys.NULL)
+    assert editor.text == "Hello world"
+    passed("emoji insertion preserves the native caret, undo history and unsent draft")
+
+    stream = driver.find_element(By.ID, "fixture-live-activity")
+    assert stream.get_attribute("data-cv-stream") == "true"
+    assert evaluate("return getComputedStyle(window.fixture.activity).backgroundColor") == "rgb(36, 38, 38)"
+    evaluate("window.fixture.activityText.appendData(' More progress remains inside the same bubble.');window.fixture.activity.querySelector('.fixture-native-tool').click();")
+    assert evaluate("return window.fixture.activityClicks") == 1
+    assert evaluate("return getComputedStyle(window.fixture.activity).backgroundColor") == "rgb(36, 38, 38)"
+    passed("live Work progress keeps an opaque background and its native tool action")
     driver.save_screenshot(str(OUTPUT / "firefox-work-thread.png"))
 
     driver.set_window_size(390, 844)
