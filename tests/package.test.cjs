@@ -9,6 +9,7 @@ const ext = path.join(root, "extension");
 const manifest = JSON.parse(fs.readFileSync(path.join(ext, "manifest.json")));
 
 test("permissions stay limited to preferences and the one requested site", () => {
+  assert.equal(manifest.browser_specific_settings.gecko.id, "chat-no-whatsapp@oyogi");
   assert.deepEqual(manifest.permissions, ["storage"]);
   assert.equal(manifest.host_permissions, undefined);
   assert.equal(manifest.optional_permissions, undefined);
@@ -36,7 +37,7 @@ test("all manifest entrypoints and icons are packaged local files", () => {
 });
 
 test("extension source is readable, parseable and has no networking or HTML injection", () => {
-  const scripts = ["shared.js", "content.js", "background.js", "popup/popup.js"];
+  const scripts = ["shared.js", "icons.js", "metadata.js", "content.js", "background.js", "popup/popup.js"];
   for (const entry of scripts) {
     const code = fs.readFileSync(path.join(ext, entry), "utf8");
     assert.doesNotThrow(() => new vm.Script(code, {filename: entry}));

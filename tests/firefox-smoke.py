@@ -261,12 +261,12 @@ try:
     assert driver.find_element(By.CSS_SELECTOR, '[data-cv-row-kind="project"]').is_displayed()
     assert not driver.find_element(By.CSS_SELECTOR, '[data-cv-row-kind="chat"]').is_displayed()
     driver.find_element(By.CSS_SELECTOR, '.cv-filter[data-cv-category="all"]').click()
-    driver.find_element(By.CSS_SELECTOR, '.cv-chat-header .cv-menu-toggle').click()
-    driver.find_element(By.CSS_SELECTOR, '.cv-chat-header .cv-native-toggle').click()
+    driver.find_element(By.CSS_SELECTOR, '.cv-sidebar-tools .cv-menu-toggle').click()
+    driver.find_element(By.CSS_SELECTOR, '.cv-sidebar-tools .cv-native-toggle').click()
     wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-controls")') == "true")
     assert driver.find_element(By.CSS_SELECTOR, '[data-composer-model-picker]').is_displayed()
-    driver.find_element(By.CSS_SELECTOR, '.cv-chat-header .cv-menu-toggle').click()
-    driver.find_element(By.CSS_SELECTOR, '.cv-chat-header .cv-native-toggle').click()
+    driver.find_element(By.CSS_SELECTOR, '.cv-sidebar-tools .cv-menu-toggle').click()
+    driver.find_element(By.CSS_SELECTOR, '.cv-sidebar-tools .cv-native-toggle').click()
     wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-controls")') == "false")
     passed("category filters and options menu use the native rows and controls")
     driver.save_screenshot(str(OUTPUT / "firefox-work-home.png"))
@@ -282,11 +282,40 @@ try:
     assert widths["composer"] > widths["main"] * 0.9
     assert driver.title == "WhatsApp"
     passed("current Work thread has real message bubbles, full sidebar and aligned native composer", widths)
-    metadata = evaluate("const photos=[...document.querySelectorAll('.cv-row-avatar .cv-photo')];const times=[...document.querySelectorAll('.cv-message-time')];return {photos:photos.length,rows:document.querySelectorAll('[data-cv-chat-row]').length,times:times.length,native:times.filter(n=>n.dataset.cvTimeSource==='native').length,observed:times.filter(n=>n.dataset.cvTimeSource==='observed'&&n.title.includes('original')).length,local:photos.every(n=>getComputedStyle(n).backgroundImage.includes('/assets/chat-avatars.png'))}")
+    metadata = evaluate("const photos=[...document.querySelectorAll('.cv-row-avatar .cv-photo')];const times=[...document.querySelectorAll('.cv-message-time')];return {photos:photos.length,rows:document.querySelectorAll('[data-cv-chat-row]').length,times:times.length,native:times.filter(n=>n.dataset.cvTimeSource==='native').length,unknown:times.filter(n=>n.hidden&&!n.hasAttribute('datetime')).length,local:photos.every(n=>getComputedStyle(n).backgroundImage.includes('/assets/chat-avatars.png'))}")
     assert metadata["photos"] == metadata["rows"] and metadata["photos"] > 0
-    assert metadata["times"] == 4 and metadata["native"] == 1 and metadata["observed"] == 3
+    assert metadata["times"] == 4 and metadata["native"] == 1 and metadata["unknown"] == 3
     assert metadata["local"]
-    passed("chat pictures and source-labelled native or observed times decorate the live DOM", metadata)
+    passed("unique chat pictures and only original times decorate the live DOM", metadata)
+
+    evaluate("""
+      const script=document.createElement('script'); script.type='application/json';
+      script.textContent=JSON.stringify({conversations:[{id:'fixture-beta',title:'Original metadata sample',create_time:'2026-12-05T10:00:00Z',update_time:'2026-12-06T11:00:00Z',mapping:null}],messages:[{id:'fixture-assistant-2',author:{role:'assistant'},create_time:'2026-12-06T11:01:00Z'}]});
+      document.head.append(script);
+    """)
+    wait.until(lambda _driver: evaluate("return document.querySelector('[data-sidebar-archive-chatgpt-id=fixture-beta] .cv-row-time')?.dateTime") == "2026-12-06T11:00:00.000Z")
+    wait.until(lambda _driver: evaluate("return document.querySelector('[data-chatgpt-search-unit-key=fixture-assistant-2] .cv-message-time')?.dateTime") == "2026-12-06T11:01:00.000Z")
+    passed("embedded original timestamps match exact conversation and message identities")
+
+    evaluate("""
+      const button=document.querySelector('[data-composer-navigation-target=reasoning]');
+      window.fixture.nativeModelClicks=0;
+      button.addEventListener('click',()=>{window.fixture.nativeModelClicks++;const r=button.getBoundingClientRect();window.fixture.modelAnchor={x:r.x,y:r.y,width:r.width,height:r.height};});
+    """)
+    driver.find_element(By.CSS_SELECTOR, '.cv-chat-header .cv-menu-toggle').click()
+    driver.find_element(By.XPATH, '//div[contains(@class,"cv-chat-header")]//button[@role="menuitem" and @aria-label="Selecionar modelo do ChatGPT"]').click()
+    assert evaluate("return window.fixture.nativeModelClicks") == 1
+    assert evaluate("return window.fixture.modelAnchor.width") > 100
+    assert evaluate('return document.documentElement.getAttribute("data-cv-controls")') == "false"
+    driver.find_element(By.CSS_SELECTOR, '[data-cv-editor]').click()
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('[data-cv-action-host],[data-cv-action-anchor]').length") == 0)
+    passed("chat menu reaches the hidden native model control without enabling original controls")
+
+    evaluate("const e=window.fixture.editor;e.textContent='First line\\nSecond line\\nThird line\\nFourth line';e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText'}));")
+    multiline = evaluate("const f=document.querySelector('[data-cv-composer]').getBoundingClientRect();const controls=[...document.querySelectorAll('[data-cv-composer] [data-cv-icon-control],.cv-emoji-button')].map(n=>{const r=n.getBoundingClientRect();return {height:r.height,width:r.width,bottom:r.bottom}});return {height:f.height,bottom:f.bottom,controls}")
+    assert multiline["height"] > 75
+    assert all(abs(item["bottom"] - multiline["bottom"] + 6) <= 2 and abs(item["width"] - 40) <= 1 for item in multiline["controls"])
+    passed("multiline composer retains 40px controls aligned to the bottom", multiline)
 
     editor = driver.find_element(By.CSS_SELECTOR, '[data-composer-markdown]')
     editor.click()

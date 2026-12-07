@@ -102,8 +102,9 @@ async function loadFixture(page, name = 'classic-chat', options = {}) {
     }));
   });
   await page.addStyleTag({ path: path.join(extension, 'theme.css') });
-  await page.addScriptTag({ path: path.join(extension, 'shared.js') });
-  await page.addScriptTag({ path: path.join(extension, 'content.js') });
+  for (const script of JSON.parse(fs.readFileSync(path.join(extension, 'manifest.json'), 'utf8')).content_scripts[0].js) {
+    await page.addScriptTag({ path: path.join(extension, script) });
+  }
   if (!options.failStorage && !options.unknown && options.settings?.enabled !== false) {
     await expect(page.locator('.cv-chat-header')).toHaveCount(1);
   }
@@ -148,8 +149,8 @@ for (const fixture of ['work-home', 'classic-chat', 'work-thread']) {
     expect(await page.evaluate(() => window.fixture.lastMessage)).toBe('A message sent through the original native editor.');
 
     // Extra ChatGPT controls must remain reachable when requested.
-    await page.locator('.cv-chat-header .cv-menu-toggle').click();
-    await page.locator('.cv-chat-header').getByRole('menuitem', { name: 'Show ChatGPT controls', exact: true }).click();
+    await page.locator('.cv-sidebar-tools .cv-menu-toggle').click();
+    await page.locator('.cv-sidebar-tools').getByRole('menuitem', { name: 'Show ChatGPT controls', exact: true }).click();
     await expect(page.locator('[data-cv-native-header]')).toBeVisible();
     if (fixture === 'classic-chat') {
       await page.getByRole('button', { name: 'Copy response', exact: true }).first().click();
@@ -509,11 +510,11 @@ test('category chips follow available native rows and recover when a category di
   await expect(page.locator('a[href="/c/weekend"]')).toBeVisible();
 });
 
-test('header menu supports keyboard navigation, actions and Escape focus restoration', async ({ page }) => {
+test('app menu supports keyboard navigation, actions and Escape focus restoration', async ({ page }) => {
   await loadFixture(page);
-  const header = page.locator('.cv-chat-header');
+  const header = page.locator('.cv-sidebar-tools');
   const trigger = header.locator('.cv-menu-toggle');
-  const menu = header.getByRole('menu', { name: 'Conversation options', exact: true });
+  const menu = header.getByRole('menu', { name: 'App and conversation list options', exact: true });
   const nativeItem = menu.getByRole('menuitem', { name: 'Show ChatGPT controls', exact: true });
   const appearanceItem = menu.getByRole('menuitem', { name: 'Switch light / dark appearance', exact: true });
   const restoreItem = menu.getByRole('menuitem', { name: 'Restore original interface', exact: true });
@@ -544,6 +545,136 @@ test('header menu supports keyboard navigation, actions and Escape focus restora
   await expect(menu.getByRole('menuitem', { name: 'Hide ChatGPT controls', exact: true })).toBeFocused();
   await page.locator('#prompt-textarea').focus();
   await expect(menu).toBeHidden();
+});
+
+test('app and chat menus are distinct and hidden native model actions open at a usable anchor', async ({ page }) => {
+  await loadFixture(page, 'classic-chat', { beforeTheme: async page => page.evaluate(() => {
+    const model = document.getElementById('model-picker');
+    window.fixture.model = model;
+    window.fixture.modelClicks = 0;
+    model.setAttribute('aria-haspopup', 'menu');
+    model.setAttribute('aria-expanded', 'false');
+    model.addEventListener('click', () => {
+      window.fixture.modelClicks += 1;
+      const rect = model.getBoundingClientRect();
+      window.fixture.nativeAnchor = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+      model.setAttribute('aria-expanded', 'true');
+      const menu = document.createElement('div');
+      menu.id = 'native-model-options'; menu.setAttribute('role', 'menu');
+      menu.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.bottom}px;background:white;padding:10px;z-index:5000`;
+      const choice = document.createElement('button'); choice.type = 'button'; choice.textContent = 'Native model choice'; choice.setAttribute('role', 'menuitem');
+      choice.addEventListener('click', () => { window.fixture.selectedModel = true; model.setAttribute('aria-expanded', 'false'); menu.remove(); });
+      menu.append(choice); document.body.append(menu); choice.focus();
+    });
+    const search = document.querySelector('[aria-label="Native search"]');
+    search.setAttribute('data-initial-home-action', 'search');
+    window.fixture.nativeSearchClicks = 0;
+    search.addEventListener('click', () => { window.fixture.nativeSearchClicks += 1; });
+  }) });
+  const chatMenu = page.locator('.cv-chat-header [role="menu"]');
+  await page.locator('.cv-chat-header .cv-menu-toggle').click();
+  await expect(chatMenu.getByRole('menuitem', { name: 'ChatGPT model', exact: true })).toBeVisible();
+  await expect(chatMenu.getByRole('menuitem', { name: 'Share chat', exact: true })).toBeVisible();
+  await expect(chatMenu.getByRole('menuitem', { name: 'Show ChatGPT controls', exact: true })).toHaveCount(0);
+  const choice = chatMenu.getByRole('menuitem', { name: 'ChatGPT model', exact: true });
+  const anchor = await choice.boundingBox();
+  await choice.click();
+  await expect(page.locator('#native-model-options')).toBeVisible();
+  const native = await page.evaluate(() => window.fixture.nativeAnchor);
+  expect(native.width).toBeGreaterThan(100);
+  expect(Math.abs(native.x - anchor.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(native.y - anchor.y)).toBeLessThanOrEqual(2);
+  await expect(page.locator('html')).toHaveAttribute('data-cv-controls', 'false');
+  await page.getByRole('menuitem', { name: 'Native model choice', exact: true }).click();
+  expect(await page.evaluate(() => window.fixture.modelClicks)).toBe(1);
+  expect(await page.evaluate(() => window.fixture.selectedModel)).toBe(true);
+  await expect(page.locator('[data-cv-action-host], [data-cv-action-anchor]')).toHaveCount(0);
+  await expect(page.locator('#page-header')).toBeHidden();
+  await page.evaluate(() => {
+    const summary = document.createElement('button'); summary.type = 'button'; summary.setAttribute('aria-label', 'Summary'); summary.setAttribute('data-thread-summary-panel-toggle', 'true');
+    summary.addEventListener('click', () => setTimeout(() => {
+      const panel = document.createElement('aside'); panel.setAttribute('data-summary-panel-variant', 'summary');
+      panel.style.cssText = 'position:fixed;right:20px;top:120px;background:white;padding:20px;z-index:1000';
+      const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Close native summary'; close.addEventListener('click', () => panel.remove());
+      panel.append(close); document.querySelector('main').append(panel);
+    }, 0));
+    document.getElementById('page-header').append(summary);
+  });
+  await page.locator('.cv-chat-header .cv-menu-toggle').click();
+  await chatMenu.getByRole('menuitem', { name: 'Summary', exact: true }).click();
+  await expect(page.locator('[data-summary-panel-variant="summary"]')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-cv-controls', 'false');
+  await page.getByRole('button', { name: 'Close native summary', exact: true }).click();
+  const app = page.locator('.cv-sidebar-tools');
+  await app.locator('.cv-menu-toggle').click();
+  await expect(app.getByRole('menuitem', { name: 'Native search', exact: true })).toBeVisible();
+  await expect(app.getByRole('menuitem', { name: 'Show ChatGPT controls', exact: true })).toBeVisible();
+  await expect(app.getByRole('menuitem', { name: 'ChatGPT model', exact: true })).toHaveCount(0);
+  await app.getByRole('menuitem', { name: 'Native search', exact: true }).click();
+  expect(await page.evaluate(() => window.fixture.nativeSearchClicks)).toBe(1);
+  await page.locator('#prompt-textarea').click();
+  await expect(page.locator('[data-cv-action-host], [data-cv-action-anchor]')).toHaveCount(0);
+  await preferences(page, { enabled: false });
+  expect(await page.evaluate(() => window.fixture.model === document.getElementById('model-picker'))).toBe(true);
+  await expect(page.locator('#page-header')).toBeVisible();
+});
+
+test('header search finds loaded conversation messages independently of the sidebar filter', async ({ page }) => {
+  await loadFixture(page, 'classic-chat');
+  await page.locator('.cv-conversation-search').click();
+  const search = page.locator('.cv-find-input');
+  await expect(search).toBeFocused();
+  await search.fill('weekend');
+  await expect(page.locator('.cv-find-count')).toHaveText('1 of 2');
+  await expect(page.locator('[data-cv-search-current]')).toHaveCount(1);
+  await expect(page.locator('.cv-search')).toHaveValue('');
+  await page.getByRole('button', { name: 'Next match', exact: true }).click();
+  await expect(page.locator('.cv-find-count')).toHaveText('2 of 2');
+  await search.fill('a word absent from the conversation');
+  await expect(page.locator('.cv-find-count')).toHaveText('No matches');
+  await expect(page.getByRole('button', { name: 'Next match', exact: true })).toBeDisabled();
+  await page.locator('[data-message-author-role="assistant"] p').first().evaluate(node => { node.firstChild.nodeValue += ' a word absent from the conversation'; });
+  await expect(page.locator('.cv-find-count')).toHaveText('1 of 1');
+  await expect(page.getByRole('button', { name: 'Next match', exact: true })).toBeEnabled();
+  await search.press('Escape');
+  await expect(page.locator('.cv-find-panel')).toBeHidden();
+  await expect(page.locator('.cv-conversation-search')).toBeFocused();
+  await expect(page.locator('[data-cv-search-current]')).toHaveCount(0);
+});
+
+test('reference icons stay transparent and bottom-aligned in a multiline composer and centered in the rail', async ({ page }, testInfo) => {
+  await loadFixture(page, 'work-thread', { settings: { colorScheme: 'dark' } });
+  const editor = page.locator('[data-composer-markdown]');
+  await editor.fill('First line of the draft.\nSecond line of the draft.\nThird line of the draft.\nFourth line of the draft.');
+  const geometry = await page.evaluate(() => {
+    const rect = node => { const r = node.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom}; };
+    const form = document.querySelector('[data-cv-composer]');
+    const controls = [...form.querySelectorAll('[data-cv-icon-control], .cv-emoji-button')];
+    const rail = document.querySelector('[data-cv-rail]');
+    const rr = rail.getBoundingClientRect();
+    return {
+      form: rect(form), editor: rect(document.querySelector('[data-cv-editor]')),
+      controls: controls.map(node => ({...rect(node),background:getComputedStyle(node).backgroundColor,icon:node.querySelector('[data-cv-icon]')?.getAttribute('data-cv-icon'),glyph:rect(node.querySelector('.cv-replacement-glyph > svg') || node.querySelector(':scope > svg'))})),
+      railCenters:[...rail.querySelectorAll('button,a')].map(node => {const r=node.getBoundingClientRect();return Math.abs(r.x+r.width/2-rr.x-rr.width/2);}),
+      trailingBackground:getComputedStyle(form.querySelector('[data-composer-trailing-controls]')).backgroundColor,
+    };
+  });
+  expect(geometry.form.height).toBeGreaterThan(75);
+  expect(geometry.controls.some(control => control.icon === 'attach')).toBe(true);
+  expect(geometry.controls.some(control => control.icon === 'emoji')).toBe(true);
+  expect(geometry.controls.some(control => control.icon === 'send')).toBe(true);
+  for (const control of geometry.controls) {
+    expect(control.width).toBeCloseTo(40, 0);
+    expect(control.height).toBeCloseTo(40, 0);
+    expect(control.glyph.width).toBeCloseTo(24, 0);
+    expect(control.glyph.height).toBeCloseTo(24, 0);
+    expect(Math.abs(control.bottom - geometry.form.bottom + 6)).toBeLessThanOrEqual(2);
+    if (control.icon !== 'send') expect(control.background).toBe('rgba(0, 0, 0, 0)');
+  }
+  expect(geometry.trailingBackground).toBe('rgba(0, 0, 0, 0)');
+  expect(geometry.railCenters.every(delta => delta <= 1)).toBe(true);
+  await expectNoHorizontalPageOverflow(page);
+  await page.screenshot({ path: testInfo.outputPath('multiline-composer-dark.png'), fullPage: true });
 });
 
 test('native dialog editors remain untouched while the main conversation stays themed', async ({ page }) => {
@@ -830,45 +961,41 @@ test('message and row times prefer explicit native metadata and ignore dates quo
 
   const assistant = page.locator('[data-chatgpt-assistant-response][data-chatgpt-search-unit-key="fixture-assistant-2"]');
   const time = assistant.locator(':scope > .cv-message-meta > time.cv-message-time');
-  await expect(time).toHaveAttribute('data-cv-time-source', 'observed');
-  await expect(time).toHaveAttribute('datetime', observed);
-  await expect(time).toHaveAttribute('title', /First displayed in this session/i);
-  await expect(time).toHaveAttribute('aria-label', /original time unavailable/i);
+  await expect(time).toBeHidden();
+  await expect(time).not.toHaveAttribute('datetime', /.*/);
+  await expect(time).not.toHaveAttribute('data-cv-time-source', /.*/);
   await expect(assistant.locator('[data-markdown-text-style] time')).toHaveAttribute('datetime', '2024-01-02T09:12:00.000Z');
   await expect(assistant.locator('[data-markdown-text-style] time')).not.toHaveAttribute('data-cv-time-source', /.*/);
 
-  // A later native metadata update must replace the observation fallback.
+  // A later native metadata update reveals the original time.
   await assistant.evaluate(node => node.setAttribute('data-created-at', '2026-12-06T18:10:00.000Z'));
   await expect(time).toHaveAttribute('data-cv-time-source', 'native');
   await expect(time).toHaveAttribute('datetime', '2026-12-06T18:10:00.000Z');
   await nativeRow.evaluate(node => node.setAttribute('data-updated-at', '2026-12-06T18:11:00.000Z'));
   await expect(rowTime).toHaveAttribute('datetime', '2026-12-06T18:11:00.000Z');
   await expect(assistant.locator(':scope > .cv-message-meta')).toHaveCount(1);
+  const other = page.locator('[data-chatgpt-assistant-response][data-chatgpt-search-unit-key="fixture-assistant-1"]');
+  await other.evaluate(node => {
+    const metadata = document.createElement('div'); metadata.setAttribute('data-message-metadata', '');
+    const time = document.createElement('time'); time.dateTime = '2026-12-06T10:00:00.000Z';
+    metadata.append(time); node.append(metadata);
+  });
+  await expect(other.locator('.cv-message-time')).toHaveAttribute('datetime', '2026-12-06T10:00:00.000Z');
+  await other.locator('[data-message-metadata] time').evaluate(node => { node.dateTime = '2026-12-06T11:00:00.000Z'; });
+  await expect(other.locator('.cv-message-time')).toHaveAttribute('datetime', '2026-12-06T11:00:00.000Z');
 });
 
-test('observed times stay fixed across rescans, theme toggles and native Work remounts without storage', async ({ page }) => {
-  const firstSeen = '2026-12-06T21:35:00.000Z';
-  await page.clock.setFixedTime(new Date(firstSeen));
+test('missing original times stay absent through rescans and message remounts without storing history', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-06T21:35:00.000Z'));
   await loadFixture(page, 'work-thread');
   const assistant = page.locator('[data-chatgpt-assistant-response][data-chatgpt-search-unit-key="fixture-assistant-2"]');
   const messageTime = assistant.locator(':scope > .cv-message-meta > time.cv-message-time');
   const row = page.locator('[data-sidebar-archive-chatgpt-id="fixture-beta"]');
-  const rowTime = row.locator(':scope > time.cv-row-time');
-  await expect(messageTime).toHaveAttribute('datetime', firstSeen);
-  await expect(rowTime).toHaveAttribute('datetime', firstSeen);
-  const initial = { message: await messageTime.innerText(), row: await rowTime.innerText() };
-
+  await expect(messageTime).toBeHidden();
+  await expect(row.locator(':scope > time.cv-row-time')).toHaveCount(0);
   await page.clock.setFixedTime(new Date('2026-12-06T23:55:00.000Z'));
   await row.locator('[data-thread-title]').evaluate(node => { node.textContent = 'Título renomeado'; });
   await preferences(page, { colorScheme: 'dark' });
-  await expect(page.locator('html')).toHaveAttribute('data-cv-theme', 'dark');
-  await expect(messageTime).toHaveAttribute('datetime', firstSeen);
-  await expect(rowTime).toHaveAttribute('datetime', firstSeen);
-  await expect(messageTime).toHaveText(initial.message);
-  await expect(rowTime).toHaveText(initial.row);
-
-  // Simulate React remounting the same logical native message without copying
-  // any extension nodes or marker attributes into the replacement.
   await assistant.evaluate(node => {
     const replacement = node.cloneNode(true);
     for (const owned of replacement.querySelectorAll('[data-cv-owned]')) owned.remove();
@@ -877,21 +1004,17 @@ test('observed times stay fixed across rescans, theme toggles and native Work re
     }
     node.replaceWith(replacement);
   });
-  await expect(messageTime).toHaveAttribute('datetime', firstSeen);
-  await expect(assistant.locator(':scope > .cv-message-meta')).toHaveCount(1);
+  await expect(messageTime).toBeHidden();
+  await expect(messageTime).not.toHaveAttribute('datetime', /.*/);
   await preferences(page, { enabled: false });
   await expect(page.locator('.cv-message-meta, .cv-row-time, .cv-row-avatar')).toHaveCount(0);
   await preferences(page, { enabled: true });
-  await expect(messageTime).toHaveAttribute('datetime', firstSeen);
-  await expect(rowTime).toHaveAttribute('datetime', firstSeen);
-  await expect(row.locator(':scope > .cv-row-avatar')).toHaveCount(1);
-  await expect(row.locator(':scope > .cv-row-time')).toHaveCount(1);
-
+  await expect(messageTime).toBeHidden();
+  await expect(row.locator(':scope > .cv-row-time')).toHaveCount(0);
   const stored = await page.evaluate(() => window.__chatveilTest.getStoredValues());
   expect(Object.keys(stored)).toEqual(['chatveilSettings']);
   expect(Object.keys(stored.chatveilSettings).sort()).toEqual(['colorScheme', 'contactName', 'enabled', 'nativeControls']);
-  const nativeCitation = assistant.locator('.fixture-citation-icon');
-  await expect(nativeCitation).toHaveAttribute('src', /^data:image\/svg\+xml,/);
+  await expect(assistant.locator('.fixture-citation-icon')).toHaveAttribute('src', /^data:image\/svg\+xml,/);
 });
 
 test('decorative avatars use the local atlas and stay consistent with the selected native conversation', async ({ page }) => {
@@ -943,7 +1066,22 @@ test('decorative avatars use the local atlas and stay consistent with the select
     avatars: row.querySelectorAll(':scope > .cv-row-avatar').length,
     times: row.querySelectorAll(':scope > .cv-row-time').length,
   })));
-  expect(counts.every(count => count.avatars === 1 && count.times === 1)).toBe(true);
+  expect(counts.every(count => count.avatars === 1 && count.times <= 1)).toBe(true);
+  const initialPictures = await page.locator('.cv-row-avatar .cv-photo').evaluateAll(nodes => nodes.map(n => n.dataset.cvAvatar));
+  expect(new Set(initialPictures).size).toBe(initialPictures.length);
+  await page.evaluate(() => {
+    const list = document.querySelector('[data-app-action-sidebar-scroll]');
+    for (let i = 0; i < 30; i++) {
+      const row = document.createElement('div'); row.setAttribute('data-sidebar-item', '');
+      const link = document.createElement('a'); link.href = `/c/additional-${i}`; link.textContent = `Additional ${i}`;
+      row.append(link); list.append(row);
+    }
+  });
+  await expect(page.locator('.cv-row-avatar .cv-photo')).toHaveCount(initialPictures.length + 30);
+  const allPictures = await page.locator('.cv-row-avatar .cv-photo').evaluateAll(nodes => nodes.map(n => n.dataset.cvAvatar));
+  expect(new Set(allPictures).size).toBe(allPictures.length);
+  await expect(page.locator('.cv-row-avatar .cv-photo > svg').first()).toBeAttached();
+  expect(await appearance(photo)).toEqual(first);
   expect(remoteImages).toEqual([]);
 });
 
