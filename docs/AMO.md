@@ -1,0 +1,154 @@
+# Publicação no Firefox Add-ons
+
+Este documento prepara a submissão do **ChatVeil 0.1.0**. Ele não comprova publicação, assinatura, aprovação da Mozilla ou testes em uma conta real do ChatGPT.
+
+## Escopo da versão
+
+- Firefox **Desktop 140+**, Manifest V3.
+- Acesso de content script limitado a `https://chatgpt.com/*`.
+- Permissão de API: `storage`, para preferências locais.
+- `browser_specific_settings.gecko.data_collection_permissions.required` definido como `["none"]`.
+- Código e ativos incluídos no pacote, sem minificação, backend ou bibliotecas de execução.
+- Nome e ícone próprios; nenhuma afiliação com OpenAI, WhatsApp ou Meta.
+
+O mínimo 140 permite usar o mecanismo integrado de declaração de coleta. Novas submissões à AMO precisam declarar também a ausência de coleta. Consulte as fontes oficiais ao preparar uma nova versão; requisitos da loja podem mudar.
+
+## Texto para a listagem
+
+### Português
+
+**Nome:** ChatVeil
+
+**Resumo:** Dê ao ChatGPT uma aparência de mensageiro, com balões, temas claro e escuro e controles locais.
+
+**Descrição:**
+
+ChatVeil muda a apresentação de chatgpt.com para um layout de conversas inspirado no WhatsApp Web. A conversa continua acontecendo no ChatGPT, com sua conta e os recursos nativos do serviço.
+
+Escolha entre cores claras, escuras ou do sistema, ajuste a densidade e o nome exibido para o assistente, e filtre as conversas já carregadas na lateral. Ative opcionalmente um título de aba discreto, “Conversas”, e um ícone original. O disfarce da aba começa desativado.
+
+Você pode restaurar a aparência original pelo popup ou por Alt + Shift + W. Também pode exibir os controles nativos do ChatGPT quando precisar deles.
+
+A extensão salva apenas preferências locais. Não tem servidor, publicidade, telemetria ou transmissão de conversas. O acesso a chatgpt.com é necessário para aplicar o tema; a permissão de armazenamento serve para guardar suas escolhas. O próprio ChatGPT continua processando mensagens conforme suas políticas normais.
+
+Requer Firefox Desktop 140 ou posterior. A busca lateral se limita às conversas que o site já carregou. Mudanças na interface do ChatGPT podem exigir atualizações da extensão. O disfarce é visual: a URL continua sendo chatgpt.com e não há integração com WhatsApp nem criptografia de ponta a ponta acrescentada pela extensão.
+
+ChatVeil é independente e não tem afiliação, patrocínio ou aprovação de OpenAI, WhatsApp ou Meta.
+
+### English
+
+**Name:** ChatVeil
+
+**Summary:** Give ChatGPT a messenger layout with message bubbles, light and dark themes, and local controls.
+
+**Description:**
+
+ChatVeil changes the presentation of chatgpt.com to a conversation layout inspired by WhatsApp Web. Your conversation still takes place on ChatGPT, using your account and the service's native features.
+
+Choose light, dark or system colors, adjust density and the assistant's display name, and filter conversations already loaded in the sidebar. Optionally use the neutral tab title “Conversations” and an original icon. Tab disguise is off by default.
+
+Restore the original appearance through the popup or Alt + Shift + W. You can also show native ChatGPT controls whenever you need them.
+
+The extension only saves local preferences. It has no server, advertising, telemetry or conversation transmission. Access to chatgpt.com is needed to apply the theme; storage permission saves your choices. ChatGPT itself continues processing messages under its normal policies.
+
+Requires Firefox Desktop 140 or later. Sidebar filtering is limited to conversations already loaded by the site. ChatGPT interface changes may require extension updates. The disguise is visual: the URL remains chatgpt.com, there is no WhatsApp integration, and the extension does not add end-to-end encryption.
+
+ChatVeil is independent and is not affiliated with, sponsored by or endorsed by OpenAI, WhatsApp or Meta.
+
+### Campos a completar no Developer Hub
+
+- **Licença:** MIT.
+- **Privacidade:** usar o conteúdo de [PRIVACY.md](../PRIVACY.md). Se informar uma URL, ela deve ser pública e acessível sem acesso ao repositório privado.
+- **Suporte:** configurar um canal público de suporte e um canal privado para vulnerabilidades. Não usar uma página de issues privada como único suporte para o público.
+- **Capturas:** usar apenas conteúdo fictício; mostrar tema claro/escuro e controles reais. Não apresentar imagens como testes de produção se vierem de fixtures.
+- **Categorias e público:** selecionar no formulário atual conforme as opções disponíveis. Não anunciar compatibilidade Android.
+
+## Notas para o revisor / Reviewer notes
+
+The extension is a local presentation layer for ChatGPT. It has no service integration with WhatsApp. It uses the existing page DOM and native composer rather than intercepting network requests or calling an undocumented API. It never supplies login credentials or extracts authentication tokens.
+
+All shipped JavaScript and CSS are readable files under `extension/`. There is no transpilation, minification, remote code or runtime dependency. Packaging copies the extension files into an archive with `manifest.json` at its root. `scripts/package.py` is the deterministic packaging entry point; run `python3 scripts/package.py` from the repository root, or `npm run build`. Python 3.10+ is the recommended packaging environment. The development toolchain uses Node.js 22+ and npm; `npm ci` installs the pinned development dependencies.
+
+`storage` holds appearance preferences only. The content script is restricted to `https://chatgpt.com/*`. `required: ["none"]` declares that the extension does not transmit user data. ChatGPT's own page continues its normal network activity.
+
+Suggested functional checks:
+
+1. Install the extension and open or reload chatgpt.com. Confirm that unrelated domains are unchanged.
+2. Using a reviewer-controlled test account where needed, start a conversation containing only invented text. Check sending, streaming, scrolling, code blocks and the native composer.
+3. Change the color scheme, density and assistant name in the popup. Check that settings persist across reloads.
+4. Enable tab disguise and confirm the neutral title and original icon; turn it off and confirm restoration.
+5. Toggle the theme with the popup and Alt + Shift + W. Check multiple ChatGPT tabs and restore the original page.
+6. Use the sidebar filter. Only loaded conversation titles should be filtered; no server history search is performed by the extension.
+7. Show native controls and inspect menus. Check a narrow window and keyboard navigation.
+
+Authenticated functionality may require a ChatGPT account. If Mozilla requests test credentials, arrange a dedicated, permitted test account through the private reviewer channel. Do not upload personal account credentials, authentication exports or user HTML snapshots to the source repository or package.
+
+The original HTML references covered the home page only. Automated browser tests use synthetic fixtures and do not substitute for a live authenticated-session check. Attach the actual release test results and disclose any remaining limitation in reviewer notes; do not present this template as a completed test report.
+
+## Preparar os arquivos
+
+```bash
+npm ci
+npm run check
+npx playwright install chromium firefox
+npm run test:browser
+npm run build
+```
+
+O build produz:
+
+| Arquivo | Uso |
+| --- | --- |
+| `dist/chatveil-0.1.0.zip` | Pacote instalável para validação e submissão. |
+| `dist/chatveil-0.1.0.xpi` | Mesmo pacote com a extensão de arquivo do Firefox; ainda não assinado. |
+| ZIP de fontes separado, quando fornecido | Código, testes, lockfile e instruções para revisão ou desenvolvimento; não instalar. |
+
+O ZIP de instalação deve conter `manifest.json` diretamente na raiz, sem uma pasta extra envolvendo a extensão. Não inclua `.git`, `node_modules`, caches, relatórios pessoais, fixtures, HTMLs fornecidos pelo usuário ou segredos no pacote instalado.
+
+## Checklist da versão
+
+Marque somente itens verificados na versão que será enviada.
+
+- [ ] Versão consistente no manifesto, package metadata, changelog e nomes dos arquivos.
+- [ ] Identificador Gecko estável; nunca trocá-lo em uma atualização do mesmo complemento.
+- [ ] `npm run check` e testes de navegador executados; resultados registrados.
+- [ ] [Matriz manual](TESTING.md) concluída em Firefox com sessão real de teste, incluindo streaming e recursos autenticados disponíveis.
+- [ ] Desativação/restauração, recarga, navegação e atalho verificados.
+- [ ] Pacote inspecionado: sem conteúdo privado, código remoto ou permissões extras.
+- [ ] Política de privacidade correspondente ao comportamento efetivo e declaração `none` correta.
+- [ ] Nome, ícone e capturas originais; referências a marcas sem sugerir afiliação.
+- [ ] Descrição e limitações PT/EN revisadas; suporte público e relato privado de segurança definidos.
+- [ ] Instruções para o revisor atualizadas com resultados reais e eventual acesso de teste.
+- [ ] Pacote de fontes pronto se houver transformações, ou se solicitado pela revisão.
+- [ ] Decisão tomada entre distribuição pública e assinatura não listada.
+
+## Assinar e distribuir
+
+1. Entre no [Developer Hub da Mozilla](https://addons.mozilla.org/developers/) com a conta que será proprietária da extensão.
+2. Inicie a submissão de um complemento e escolha **listagem pública na AMO** ou **distribuição própria / não listada**. Ambas passam por assinatura e estão sujeitas às políticas.
+3. Envie o ZIP ou XPI de distribuição. Examine o relatório automático e resolva os problemas aplicáveis.
+4. Preencha descrição, licença, privacidade, notas de teste e demais campos exigidos. Envie as fontes se necessário.
+5. Aguarde o resultado. Um upload ou lint bem-sucedido não equivale a aprovação.
+6. Baixe o **XPI assinado** fornecido pela Mozilla e confira instalação e reinício em um perfil de teste normal.
+
+O comando `web-ext sign` também existe, mas não faz parte dos scripts automáticos deste projeto. Uma submissão inicial precisa ter o canal e os metadados definidos conscientemente; credenciais da AMO devem ficar fora do repositório. Este projeto não publica ao executar testes, build ou CI.
+
+Manter o repositório privado não impede submeter a extensão. Quando solicitado, o código-fonte deve ser fornecido diretamente à Mozilla. Para uma publicação pública, distribua somente o pacote assinado ou a página oficial da AMO; o ZIP local é para desenvolvimento/submissão.
+
+## Referências oficiais
+
+Consultadas em **2026-12-06**:
+
+- [Políticas de complementos: funcionalidades declaradas, permissões e código remoto](https://extensionworkshop.com/documentation/publish/add-on-policies/)
+- [Manifesto: browser_specific_settings e declaração de coleta](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/browser_specific_settings)
+- [Consentimento integrado do Firefox](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/)
+- [Content scripts e escopo de injeção](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/content_scripts)
+- [CSP de extensões](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/content_security_policy)
+- [Empacotamento](https://extensionworkshop.com/documentation/publish/package-your-extension/)
+- [Código-fonte para revisão](https://extensionworkshop.com/documentation/publish/source-code-submission/)
+- [Submissão de complemento](https://extensionworkshop.com/documentation/publish/submitting-an-add-on/)
+- [Assinatura e distribuição](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/)
+- [Instalação temporária](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/)
+- [Diretrizes oficiais da marca WhatsApp](https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/)
+
+As diretrizes de marca orientam o uso de ativos e nomes; usar uma identidade própria reduz confusão, mas não constitui garantia jurídica nem de aprovação da loja.
