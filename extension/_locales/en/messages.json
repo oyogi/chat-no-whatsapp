@@ -145,5 +145,29 @@
   },
   "tabAppearanceHint": {
     "message": "While the theme is enabled, the tab uses the WhatsApp title and green phone icon. The address stays chatgpt.com."
+  },
+  "observedTime": {
+    "message": "First displayed in this session at {time}; original time unavailable."
+  },
+  "nativeTime": {
+    "message": "Original timestamp: {time}"
+  },
+  "displayedMessage": {
+    "message": "Message displayed in this conversation"
+  },
+  "insertEmoji": {
+    "message": "Choose an emoji"
+  },
+  "emojiPicker": {
+    "message": "Emoji"
+  },
+  "emojiFailed": {
+    "message": "Place the cursor in the message and try again."
+  },
+  "voiceChat": {
+    "message": "Open ChatGPT voice mode"
+  },
+  "videoChat": {
+    "message": "Open ChatGPT video"
   }
 }

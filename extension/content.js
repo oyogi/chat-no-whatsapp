@@ -22,6 +22,14 @@
   const pageEditor = scope => [...scope.querySelectorAll(EDITOR)].find(node => !node.closest(DIALOG));
   const tracked = new Map();
   const owned = new Set();
+  // Appearance metadata is session-only. Never persist message IDs, text or dates.
+  const observedTimes = new Map();
+  const observedNodes = new WeakMap();
+  const timeFormat = new Intl.DateTimeFormat(undefined, {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
+  const dateFormat = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"});
+  const TIME_ATTRIBUTES = ["data-created-at", "data-message-timestamp", "data-timestamp"];
+  const ROW_TIME_ATTRIBUTES = ["data-updated-at", "data-last-message-at", ...TIME_ATTRIBUTES];
+  const MESSAGE_IDS = ["data-message-id", "data-user-message-id", "data-accepted-prompt-id", "data-chatgpt-search-unit-key", "data-content-search-unit-key", "data-chatgpt-search-message-ids"];
   let settings = api.defaults;
   let main = null;
   let sidebar = null;
@@ -33,6 +41,7 @@
   let filters = null;
   let classicRail = null;
   let activeMenu = null;
+  let emojiPicker = null;
   let backdrop = null;
   let timer = null;
   let suspended = false;
@@ -53,7 +62,11 @@
     welcomeTitle: "Start a conversation", welcomeText: "Write a message below.",
     filterAll: "All", filterChats: "Chats", filterProjects: "Projects", filterTasks: "Tasks",
     projectLabel: "Project", taskLabel: "Task", conversationMenu: "Conversation options",
-    switchAppearance: "Switch light / dark appearance", searchConversations: "Search conversations"
+    switchAppearance: "Switch light / dark appearance", searchConversations: "Search conversations",
+    observedTime: "First displayed in this session at {time}; original time unavailable.",
+    nativeTime: "Original timestamp: {time}", displayedMessage: "Message displayed in this conversation",
+    insertEmoji: "Choose an emoji", emojiPicker: "Emoji", emojiFailed: "Place the cursor in the message and try again.",
+    voiceChat: "Open ChatGPT voice mode", videoChat: "Open ChatGPT video"
   };
   const t = (key) => browser.i18n.getMessage(key) || fallback[key] || key;
 
@@ -101,22 +114,39 @@
   const paths = {
     menu: "M4 6h16M4 12h16M4 18h16",
     plus: "M12 5v14M5 12h14",
+    newChat: "M4 4h16v13H8l-4 3V4Zm8 3v7m-3-3.5h6",
     controls: "M4 7h10m4 0h2M4 17h2m4 0h10M14 4v6M8 14v6",
     close: "m6 6 12 12M6 18 18 6",
     restore: "M4 10a8 8 0 1 1 1 7M4 4v6h6",
-    chat: "M20 11.5a8 8 0 0 1-8 8H5l-3 2 1.5-5A8 8 0 1 1 20 11.5Z M7 8h9M7 12h7",
+    chat: "M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-5 3V6a2 2 0 0 1 2-2ZM7 8h10M7 12h7",
     person: "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a8 8 0 0 1 16 0v2",
     search: "M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
     more: "M12 5h.01M12 12h.01M12 19h.01",
-    moon: "M20.4 14.2A8.5 8.5 0 0 1 9.8 3.6 8.5 8.5 0 1 0 20.4 14.2Z"
+    moon: "M20.4 14.2A8.5 8.5 0 0 1 9.8 3.6 8.5 8.5 0 1 0 20.4 14.2Z",
+    attach: "M8 9v8a4 4 0 0 0 8 0V6a3 3 0 0 0-6 0v11a1 1 0 0 0 2 0V8",
+    emoji: "M20 12a8 8 0 1 1-8-8h3a5 5 0 0 1 5 5v3Zm-12 2a5 5 0 0 0 8 0M8 9h.01M15 9h.01",
+    phone: "M7 3H4a1 1 0 0 0-1 1c0 9 8 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2a14 14 0 0 1-7-7l2-2-2-5Z",
+    video: "M4 5h11v14H4V5Zm11 5 6-4v12l-6-4",
+    send: "m3 3 18 9-18 9 4-9-4-9Zm4 9h14",
+    checks: "m3 12 4 4 10-10m-5 10 9-10"
   };
 
   function icon(name) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     for (const [key, value] of Object.entries({viewBox: "0 0 24 24", width: "22", height: "22", fill: "none", stroke: "currentColor", "stroke-width": "1.7", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false"})) svg.setAttribute(key, value);
-    const path = document.createElementNS(svg.namespaceURI, "path");
-    path.setAttribute("d", paths[name]);
-    svg.append(path);
+    if (name === "more") {
+      // Solid, legible dots match the reference at normal browser zoom.
+      for (const cy of [5, 12, 19]) {
+        const dot = document.createElementNS(svg.namespaceURI, "circle");
+        dot.setAttribute("cx", "12"); dot.setAttribute("cy", String(cy));
+        dot.setAttribute("r", "1.8"); dot.setAttribute("fill", "currentColor"); dot.setAttribute("stroke", "none");
+        svg.append(dot);
+      }
+    } else {
+      const path = document.createElementNS(svg.namespaceURI, "path");
+      path.setAttribute("d", paths[name]);
+      svg.append(path);
+    }
     return svg;
   }
 
@@ -136,7 +166,7 @@
     link.title = t("newChat");
     link.setAttribute("aria-label", t("newChat"));
     link.classList.add("cv-new-chat");
-    link.append(icon("plus"));
+    link.append(icon("newChat"));
     return link;
   }
 
@@ -290,7 +320,7 @@
     toggle.setAttribute("aria-expanded", "false");
     const avatar = element("span", "cv-avatar");
     avatar.setAttribute("aria-hidden", "true");
-    avatar.append(icon("person"));
+    setPhoto(avatar, `chat:${location.pathname}`);
     const contact = element("div", "cv-contact");
     contact.append(element("strong", "cv-contact-name", settings.contactName));
     const actions = element("div", "cv-header-actions");
@@ -351,6 +381,304 @@
 
   function fold(value) { return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase(); }
 
+  function nativeText(node) {
+    if (!node) return "";
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, {
+      acceptNode: text => {
+        if (text.parentElement?.closest('[data-cv-owned], .sr-only, [data-turn-disclosure-button]')) return NodeFilter.FILTER_REJECT;
+        const action = text.parentElement?.closest("button");
+        return action && action !== node && node.contains(action) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    let result = "", text;
+    while ((text = walker.nextNode()) && result.length < 600) result += `${text.textContent} `;
+    return result.replace(/\s+/g, " ").trim();
+  }
+
+  function avatarIndex(key) {
+    let hash = 2166136261;
+    for (const char of key) hash = Math.imul(hash ^ char.codePointAt(0), 16777619) >>> 0;
+    return hash % 16;
+  }
+
+  function setPhoto(container, key) {
+    let photo = container.querySelector(":scope > .cv-photo");
+    if (!photo) {
+      photo = element("span", "cv-photo");
+      photo.setAttribute("aria-hidden", "true");
+      container.append(photo);
+    }
+    const index = avatarIndex(key);
+    photo.setAttribute("data-cv-avatar", String(index));
+    photo.style.setProperty("--cv-avatar-x", `${(index % 4) * 100 / 3}%`);
+    photo.style.setProperty("--cv-avatar-y", `${Math.floor(index / 4) * 100 / 3}%`);
+  }
+
+  function rowKey(row, link, kind, title) {
+    const href = link.getAttribute("href");
+    if (href) {
+      try { const url = new URL(href, location.origin); if (url.origin === location.origin) return `chat:${url.pathname}`; } catch { /* Use a native identity below. */ }
+    }
+    return `${kind}:${row.getAttribute("data-sidebar-archive-chatgpt-id") || row.getAttribute("data-app-action-sidebar-project-id") || row.getAttribute("data-sidebar-project-id") || row.getAttribute("data-sidebar-chatgpt-conversation-key") || title}`;
+  }
+
+  function messageKey(message, role) {
+    for (const attribute of MESSAGE_IDS) {
+      const unit = message.closest(`[${attribute}]`);
+      const value = unit?.getAttribute(attribute);
+      if (value) return `message:${location.pathname}:${role}:${attribute}:${value}`;
+    }
+    const turn = message.closest('[data-testid^="conversation-turn-"]');
+    return turn ? `message:${location.pathname}:${role}:${turn.getAttribute("data-testid")}` : null;
+  }
+
+  function parseTimestamp(value) {
+    if (!value) return null;
+    let milliseconds;
+    if (/^\d+(?:\.\d+)?$/.test(value)) {
+      const numeric = Number(value);
+      milliseconds = numeric < 1e12 ? numeric * 1000 : numeric;
+    } else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) milliseconds = Date.parse(value);
+    if (!Number.isFinite(milliseconds) || milliseconds < 946684800000 || milliseconds > 4102444800000) return null;
+    return new Date(milliseconds);
+  }
+
+  function nativeTimestamp(node, row = false) {
+    // Only semantic metadata belongs here. A time printed inside a response,
+    // code block, citation or mixed-role virtual turn is not its send time.
+    for (const attribute of row ? ROW_TIME_ATTRIBUTES : TIME_ATTRIBUTES) {
+      const parsed = parseTimestamp(node.getAttribute(attribute));
+      if (parsed) return parsed;
+    }
+    const time = node.querySelector(':scope > [data-message-metadata] time[datetime], :scope > [data-sidebar-item-metadata] time[datetime], :scope > time[data-message-time][datetime], :scope > time[data-conversation-time][datetime]');
+    return time && !time.closest('[data-cv-owned], .markdown, .prose, [data-response-body], [data-markdown-text-style], pre, code') ? parseTimestamp(time.getAttribute("datetime")) : null;
+  }
+
+  function timestamp(node, key, row = false) {
+    const native = nativeTimestamp(node, row);
+    if (native) return {date: native, source: "native"};
+    const cache = key ? observedTimes : observedNodes;
+    const identity = key || node;
+    if (!cache.has(identity)) cache.set(identity, new Date());
+    return {date: cache.get(identity), source: "observed"};
+  }
+
+  function updateTime(time, stamp) {
+    const iso = stamp.date.toISOString();
+    const text = timeFormat.format(stamp.date);
+    const description = t(stamp.source === "native" ? "nativeTime" : "observedTime").replace("{time}", dateFormat.format(stamp.date));
+    if (time.dateTime !== iso) time.dateTime = iso;
+    if (time.textContent !== text) time.textContent = text;
+    if (time.title !== description) time.title = description;
+    time.setAttribute("aria-label", description);
+    time.setAttribute("data-cv-time-source", stamp.source);
+  }
+
+  function decorateRow(row, key, stamp) {
+    let avatar = row.querySelector(":scope > .cv-row-avatar");
+    if (!avatar) {
+      avatar = own(element("span", "cv-row-avatar"));
+      avatar.setAttribute("aria-hidden", "true");
+      row.append(avatar);
+    }
+    setPhoto(avatar, key);
+    let time = row.querySelector(":scope > .cv-row-time");
+    if (!time) { time = own(element("time", "cv-row-time")); row.append(time); }
+    updateTime(time, stamp);
+  }
+
+  function decorateMessage(message, role) {
+    if (message.querySelector("pre, table, .katex-display, [data-math-block], img, video")) mark(message, "data-cv-rich", "true");
+    else restoreAttribute(message, "data-cv-rich");
+    const paragraphs = [...message.querySelectorAll("p")].filter(node => !node.closest("[data-cv-owned]"));
+    const complex = message.hasAttribute("data-cv-rich") || message.querySelector('ul, ol, blockquote, hr, details, figure, h1, h2, h3, h5, h6, h4:not(.sr-only)');
+    const nativeChildren = [...message.children].filter(node => !node.hasAttribute("data-cv-owned") && !node.classList.contains("sr-only"));
+    const anchor = !complex && paragraphs.length === 1 ? paragraphs[0] : !complex && !paragraphs.length && !nativeChildren.length ? message :
+      !complex && !paragraphs.length ? message.querySelector(":scope > .whitespace-pre-wrap") : null;
+    for (const previous of [message, ...message.querySelectorAll("[data-cv-meta-anchor]")]) if (previous !== anchor) restoreAttribute(previous, "data-cv-meta-anchor");
+    if (anchor) { mark(message, "data-cv-inline-meta", "true"); mark(anchor, "data-cv-meta-anchor"); }
+    else restoreAttribute(message, "data-cv-inline-meta");
+    let meta = message.querySelector(":scope > .cv-message-meta");
+    if (!meta) {
+      meta = own(element("span", "cv-message-meta"));
+      const time = element("time", "cv-message-time");
+      meta.append(time);
+      if (role === "user") {
+        const checks = element("span", "cv-message-checks");
+        checks.title = t("displayedMessage");
+        checks.setAttribute("aria-hidden", "true");
+        checks.append(icon("checks"));
+        meta.append(checks);
+      }
+      message.append(meta);
+    }
+    updateTime(meta.querySelector("time"), timestamp(message, messageKey(message, role)));
+    if (!message.querySelector(":scope > .cv-bubble-tail")) {
+      const tail = own(element("span", "cv-bubble-tail"));
+      tail.setAttribute("aria-hidden", "true");
+      message.append(tail);
+    }
+  }
+
+  function decorateStreams() {
+    const active = new Set();
+    for (const start of main.querySelectorAll("[data-chatgpt-agent-turn-start]")) {
+      // Work mounts the live activity in this sibling; its parent uses
+      // display:contents and therefore cannot paint a message background.
+      const stream = start.nextElementSibling;
+      if (!stream || stream.tagName !== "DIV" || stream.closest(DIALOG) || stream.matches(MESSAGE) || stream.querySelector(`${MESSAGE}, ${EDITOR}, ${DIALOG}`)) continue;
+      mark(stream, "data-cv-stream", "true");
+      active.add(stream);
+      const turn = stream.closest("[data-virtualized-turn]");
+      if (turn) mark(turn, "data-cv-virtual-turn");
+      for (const hidden of [stream, ...stream.querySelectorAll("[data-cv-native-thoughts]")]) restoreAttribute(hidden, "data-cv-native-thoughts");
+    }
+    for (const previous of main.querySelectorAll("[data-cv-stream]")) if (!active.has(previous)) restoreAttribute(previous, "data-cv-stream");
+  }
+
+  function closeEmoji(returnFocus = false) {
+    if (!emojiPicker) return;
+    const {panel, trigger} = emojiPicker;
+    panel.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+    emojiPicker = null;
+    if (returnFocus && trigger.isConnected) trigger.focus();
+  }
+
+  function replaceGlyph(control, glyph) {
+    for (const svg of control.querySelectorAll("svg")) if (!svg.closest("[data-cv-owned]")) mark(svg, "data-cv-native-glyph");
+    mark(control, "data-cv-icon-control");
+    let replacement = control.querySelector(":scope > .cv-replacement-glyph");
+    if (!replacement) {
+      replacement = own(element("span", "cv-replacement-glyph"));
+      replacement.setAttribute("aria-hidden", "true");
+      control.append(replacement);
+    }
+    if (replacement.getAttribute("data-cv-glyph") !== glyph) {
+      replacement.replaceChildren(icon(glyph));
+      replacement.setAttribute("data-cv-glyph", glyph);
+    }
+  }
+
+  function restoreGlyph(control) {
+    for (const svg of control.querySelectorAll("[data-cv-native-glyph]")) restoreAttribute(svg, "data-cv-native-glyph");
+    restoreAttribute(control, "data-cv-icon-control");
+    const replacement = control.querySelector(":scope > .cv-replacement-glyph");
+    if (replacement) { replacement.remove(); owned.delete(replacement); }
+  }
+
+  function nativeCall(kind) {
+    const controls = main?.querySelectorAll('[data-cv-composer] button, [data-cv-native-header] button') || [];
+    return [...controls].find(control => {
+      if (control.closest("[data-cv-owned]") || control.disabled || control.getAttribute("aria-disabled") === "true") return false;
+      const label = `${control.getAttribute("aria-label") || ""} ${control.getAttribute("data-testid") || ""}`;
+      return kind === "video" ? /(?:video|v[ií]deo|camera|câmera)/i.test(label) : /(?:voice|voz|composer-speech)/i.test(label) && !/(?:dictat|ditar|video|v[ií]deo|camera|câmera)/i.test(label);
+    });
+  }
+
+  function decorateHeaderActions() {
+    const actions = header?.querySelector(".cv-header-actions");
+    if (!actions) return;
+    const proxied = new Set();
+    for (const kind of ["video", "voice"]) {
+      let proxy = actions.querySelector(`.cv-header-${kind}`);
+      const target = nativeCall(kind);
+      if (!proxy && target) {
+        proxy = button(kind === "voice" ? "phone" : "video", t(kind === "voice" ? "voiceChat" : "videoChat"), () => nativeCall(kind)?.click(), `cv-header-action cv-header-${kind}`);
+        actions.insertBefore(proxy, actions.querySelector(':scope > .cv-icon-button:not(.cv-header-action)'));
+      }
+      if (proxy) proxy.hidden = !target;
+      if (target && kind === "voice") { mark(target, "data-cv-proxied-voice"); proxied.add(target); }
+    }
+    for (const previous of main.querySelectorAll("[data-cv-proxied-voice]")) if (!proxied.has(previous)) restoreAttribute(previous, "data-cv-proxied-voice");
+  }
+
+  function decorateComposer(form, editor) {
+    const attachment = form.querySelector('[data-composer-navigation-target="add-context"], button[aria-label*="files" i], button[aria-label*="attach" i], button[aria-label*="arquivos" i], button[aria-label*="anexar" i]');
+    if (attachment) replaceGlyph(attachment, "attach");
+    const send = [...form.querySelectorAll('button[type="submit"], button[data-testid="send-button"]')].find(control => !control.closest("[data-cv-owned]") && !/stop|parar/i.test(`${control.getAttribute("data-testid")} ${control.getAttribute("aria-label")}`));
+    for (const previous of form.querySelectorAll('[data-cv-send-control]')) if (previous !== send) { restoreGlyph(previous); restoreAttribute(previous, "data-cv-send-control"); }
+    if (send) { replaceGlyph(send, "send"); mark(send, "data-cv-send-control"); }
+    if (form.querySelector(".cv-emoji-button")) return;
+    let leading = form.querySelector("[data-composer-leading-controls]");
+    if (leading) mark(leading, "data-cv-composer-leading");
+    else {
+      leading = own(element("span", "cv-composer-leading"));
+      const inputCell = editor.closest("[data-composer-input]") || editor;
+      inputCell.before(leading);
+    }
+    const panel = own(element("div", "cv-emoji-popover"));
+    panel.hidden = true;
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", t("emojiPicker"));
+    const grid = element("div", "cv-emoji-grid");
+    panel.append(grid);
+    let savedSelection = null;
+    const remember = () => {
+      if (editor.tagName === "TEXTAREA") savedSelection = {start: editor.selectionStart, end: editor.selectionEnd};
+      else {
+        const selection = document.getSelection();
+        savedSelection = selection?.rangeCount && editor.contains(selection.getRangeAt(0).commonAncestorContainer) ? selection.getRangeAt(0).cloneRange() : null;
+      }
+    };
+    const trigger = own(button("emoji", t("insertEmoji"), () => {
+      if (!panel.hidden) { closeEmoji(true); return; }
+      remember(); closeMenu(); closeEmoji();
+      panel.hidden = false;
+      trigger.setAttribute("aria-expanded", "true");
+      emojiPicker = {panel, trigger};
+      grid.querySelector("button")?.focus();
+    }, "cv-emoji-button"));
+    trigger.setAttribute("aria-haspopup", "dialog");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.addEventListener("pointerdown", event => {
+      if (event.button === 0) { remember(); event.preventDefault(); }
+    });
+    const emojis = ["🙂", "😀", "😂", "🥹", "😍", "😎", "🤔", "😅", "😭", "😮", "😴", "🤗", "👍", "👏", "🙌", "🙏", "💚", "❤️", "✨", "🎉", "🔥", "✅", "☕", "👋"];
+    for (const emoji of emojis) {
+      const choice = element("button", "cv-emoji-choice", emoji);
+      choice.type = "button";
+      choice.setAttribute("data-cv-emoji", emoji);
+      choice.addEventListener("click", () => {
+        editor.focus();
+        if (editor.tagName === "TEXTAREA") {
+          if (savedSelection) editor.setSelectionRange(savedSelection.start, savedSelection.end);
+        } else {
+          const selection = document.getSelection();
+          const range = savedSelection?.startContainer?.isConnected && editor.contains(savedSelection.commonAncestorContainer) ? savedSelection : document.createRange();
+          if (range !== savedSelection) { range.selectNodeContents(editor); range.collapse(false); }
+          selection.removeAllRanges(); selection.addRange(range);
+        }
+        let inserted = false;
+        // Native editing preserves the site's input handlers and undo history.
+        // Never replace the contentEditable subtree used by the application.
+        try { inserted = document.execCommand("insertText", false, emoji); } catch { /* Textarea fallback below. */ }
+        if (!inserted && editor.tagName === "TEXTAREA") {
+          editor.setRangeText(emoji, editor.selectionStart, editor.selectionEnd, "end");
+          editor.dispatchEvent(new InputEvent("input", {bubbles: true, inputType: "insertText", data: emoji}));
+          inserted = true;
+        }
+        if (inserted) { updateEditorPlaceholder(editor); closeEmoji(); editor.focus(); }
+        else { trigger.title = t("emojiFailed"); closeEmoji(true); }
+      });
+      grid.append(choice);
+    }
+    panel.addEventListener("keydown", event => {
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeEmoji(true); return; }
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const items = [...grid.children], index = items.indexOf(document.activeElement);
+      const offset = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -6, ArrowDown: 6}[event.key];
+      const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + offset + items.length) % items.length;
+      items[next].focus();
+    });
+    panel.addEventListener("focusout", () => queueMicrotask(() => {
+      if (emojiPicker?.panel === panel && !panel.contains(document.activeElement) && document.activeElement !== trigger) closeEmoji();
+    }));
+    leading.append(trigger);
+    form.append(panel);
+  }
+
   function filterChats() {
     if (!sidebar) return;
     const needle = fold(query.trim());
@@ -359,8 +687,9 @@
       let url;
       try { url = new URL(anchor.getAttribute("href"), location.origin); } catch { continue; }
       if (url.origin !== location.origin || !url.pathname.includes("/c/")) continue;
-      const row = anchor.closest("[data-sidebar-archive-chatgpt-id], [data-sidebar-item], li") || anchor;
-      rows.set(row, {kind: "chat", link: anchor});
+      const row = anchor.closest("[data-sidebar-archive-chatgpt-id], [data-app-action-sidebar-thread-row], [data-sidebar-item], li") || anchor;
+      const existing = rows.get(row);
+      if (!existing || anchor.querySelector("[data-thread-title]") || anchor.closest("[data-thread-title-trigger]")) rows.set(row, {kind: "chat", link: anchor});
     }
     for (const [selector, kind] of [["[data-app-action-sidebar-project-row]", "project"], ["[data-app-action-sidebar-thread-row]", "task"]]) {
       for (const row of sidebar.querySelectorAll(selector)) {
@@ -369,6 +698,10 @@
       }
     }
     const kinds = new Set([...rows.values()].map(row => row.kind));
+    const links = new Set([...rows.values()].map(row => row.link));
+    for (const previous of sidebar.querySelectorAll("[data-cv-chat-link]")) if (!links.has(previous)) {
+      restoreAttribute(previous, "data-cv-chat-link"); restoreAttribute(previous, "data-cv-preview");
+    }
     if (category !== "all" && !kinds.has(category)) category = "all";
     for (const filter of filters?.children || []) {
       const key = filter.dataset.cvCategory;
@@ -376,9 +709,10 @@
       filter.setAttribute("aria-pressed", String(key === category));
     }
     let matches = 0;
+    let headerKey = `chat:${location.pathname}`;
     for (const [row, {kind, link}] of rows) {
       const titleNode = row.querySelector("[data-thread-title], [data-marquee-content]") || link;
-      const title = (row.getAttribute("data-app-action-sidebar-project-label") || titleNode.textContent || "").replace(/\s+/g, " ").trim();
+      const title = row.getAttribute("data-app-action-sidebar-project-label") || nativeText(titleNode);
       const initial = Array.from(title)[0] || "C";
       mark(row, "data-cv-chat-row");
       mark(row, "data-cv-row-kind", kind);
@@ -386,18 +720,23 @@
       mark(link, "data-cv-chat-link");
       const subtitle = row.querySelector("[data-thread-subtitle], [data-sidebar-item-description]");
       let preview = subtitle?.textContent?.trim() || t(kind === "chat" ? "conversationLabel" : kind === "project" ? "projectLabel" : "taskLabel");
-      const selected = link.getAttribute("aria-current") === "page" || (link.getAttribute("href")?.startsWith("/c/") && new URL(link.href, location.origin).pathname === location.pathname);
+      const selected = link.getAttribute("aria-current") === "page" || row.getAttribute("data-app-action-sidebar-thread-active") === "true" || (link.getAttribute("href")?.startsWith("/c/") && new URL(link.href, location.origin).pathname === location.pathname);
       if (selected && kind === "chat") {
         const message = [...main.querySelectorAll(MESSAGE)].at(-1);
         const body = message?.querySelector('[data-markdown-text-style="assistant-message"], [data-response-body]') || message;
-        const latest = body?.textContent?.replace(/\s+/g, " ").trim();
+        const latest = nativeText(body);
         if (latest) preview = Array.from(latest).slice(0, 100).join("");
       }
       mark(link, "data-cv-preview", preview);
+      const key = rowKey(row, link, kind, title);
+      if (selected) headerKey = key;
+      decorateRow(row, key, timestamp(row, key, true));
       const visible = (category === "all" || kind === category) && (!needle || fold(title).includes(needle));
       if (visible) { restoreAttribute(row, "data-cv-filtered"); matches++; }
       else mark(row, "data-cv-filtered");
     }
+    const headerAvatar = header?.querySelector(".cv-avatar");
+    if (headerAvatar) setPhoto(headerAvatar, headerKey);
     if (searchStatus) {
       const empty = Boolean(needle && !matches);
       if (searchStatus.hidden === empty) searchStatus.hidden = !empty;
@@ -407,10 +746,12 @@
   }
 
   function decorate() {
+    decorateStreams();
     for (const message of main.querySelectorAll(MESSAGE)) {
       if (message.closest(DIALOG)) continue;
       const role = message.matches(USER_MESSAGE) ? "user" : "assistant";
       mark(message, "data-cv-message", role);
+      decorateMessage(message, role);
       const turn = message.closest('[data-testid^="conversation-turn-"], article[data-turn]');
       if (turn && main.contains(turn) && turn !== message) mark(turn, "data-cv-turn", role);
       for (const action of (turn || message).querySelectorAll('.native-actions, [data-message-actions], button[data-testid="copy-turn-action-button"], button[data-testid="good-response-turn-action-button"]')) {
@@ -456,6 +797,7 @@
       mark(editor, "data-cv-placeholder", t("composerPlaceholder"));
       mark(editor, "aria-label", t("composerPlaceholder"));
       if (editor.tagName === "TEXTAREA" || editor.hasAttribute("placeholder")) mark(editor, "placeholder", t("composerPlaceholder"));
+      if (form) decorateComposer(form, editor);
     }
     for (const nativeHeader of main.querySelectorAll('[data-app-shell-titlebar], #page-header, #conversation-header, :scope > header')) mark(nativeHeader, "data-cv-native-header");
     for (const content of main.querySelectorAll("[data-thread-user-message-navigation-content], [data-request-input-activity-root]")) mark(content, "data-cv-thread-content");
@@ -470,6 +812,7 @@
     for (const panel of main.querySelectorAll('[data-summary-panel-variant="summary"], [data-thread-summary-panel-toggle="true"]')) mark(panel, "data-cv-native-summary");
     for (const actions of main.querySelectorAll(".turn-action-controls")) mark(actions, "data-cv-message-actions");
     for (const disclosure of main.querySelectorAll("[data-turn-disclosure-button]")) {
+      if (disclosure.closest("[data-cv-stream]")) continue;
       const parent = disclosure.parentElement;
       mark(parent && !parent.matches(MESSAGE) && !parent.querySelector(MESSAGE) ? parent : disclosure, "data-cv-native-thoughts");
     }
@@ -582,6 +925,7 @@
     timer = null;
     restoreTab();
     closeMenu();
+    closeEmoji();
     restoreAll();
     for (const node of owned) node.remove();
     owned.clear();
@@ -630,6 +974,7 @@
     appearance();
     decorate();
     filterChats();
+    decorateHeaderActions();
     updateTab();
   }
 
@@ -645,7 +990,12 @@
       // text without rescanning the transcript on every streamed token.
       if (sidebar?.contains(target) && ["characterData", "childList"].includes(record.type)) { schedule(); break; }
       // Text-token streaming inside an already decorated message needs no scan.
-      if (target?.closest("[data-cv-message]") && record.type === "childList") continue;
+      if (target?.closest("[data-cv-message]") && record.type === "childList") {
+        const message = target.closest("[data-cv-message]");
+        const structural = [...record.addedNodes, ...record.removedNodes].some(node => node.nodeType === Node.ELEMENT_NODE && !node.hasAttribute("data-cv-owned"));
+        if (structural || Boolean(message.querySelector("pre, table, .katex-display, [data-math-block], img, video")) !== message.hasAttribute("data-cv-rich")) schedule();
+        continue;
+      }
       if (record.type === "attributes" || [...record.addedNodes, ...record.removedNodes].some((node) => node.nodeType === Node.ELEMENT_NODE && !node.hasAttribute("data-cv-owned"))) { schedule(); break; }
     }
   });
@@ -655,7 +1005,7 @@
     settings = api.normalize(next);
     if (settings.enabled && !suspended) {
       if (!observing) {
-        observer.observe(document.body, {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["data-message-author-role", "data-user-message-bubble", "data-chatgpt-assistant-response", "data-testid", "data-composer-placement", "data-app-shell-main-surface", "data-app-shell-sidebar-open"]});
+        observer.observe(document.body, {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["data-message-author-role", "data-user-message-bubble", "data-chatgpt-assistant-response", "data-chatgpt-agent-turn-start", "data-testid", "aria-label", "disabled", "data-composer-placement", "data-app-shell-main-surface", "data-app-shell-sidebar-open", ...TIME_ATTRIBUTES, ...ROW_TIME_ATTRIBUTES, ...MESSAGE_IDS]});
         observing = true;
       }
       refresh();
@@ -679,6 +1029,7 @@
   window.addEventListener("pagehide", () => { suspended = true; observer.disconnect(); observing = false; deactivate(); });
   document.addEventListener("click", (event) => {
     if (activeMenu && !activeMenu.menu.parentElement.contains(event.target)) closeMenu();
+    if (emojiPicker && !emojiPicker.panel.contains(event.target) && !emojiPicker.trigger.contains(event.target)) closeEmoji();
     if (narrowQuery.matches && sidebar?.contains(event.target) && event.target.closest("a[href]")) setSidebar(false, false);
   });
   document.addEventListener("input", event => {

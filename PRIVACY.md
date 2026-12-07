@@ -1,6 +1,6 @@
 # Política de privacidade / Privacy policy
 
-Vigência / Effective date: **2026-12-06**. Aplica-se ao / Applies to **ChatNoWhatsapp 0.3.0**.
+Vigência / Effective date: **2026-12-06**. Aplica-se ao / Applies to **ChatNoWhatsapp 0.4.0**.
 
 ## Português
 
@@ -10,11 +10,19 @@ ChatNoWhatsapp modifica localmente a apresentação de `chatgpt.com`. Para isso,
 
 ### Preferências locais
 
-A extensão guarda suas preferências no `browser.storage.local`. As quatro preferências em uso são ativação, esquema de cores, nome escolhido para o assistente e exibição dos controles nativos. Não usa armazenamento sincronizado. Não mantém um arquivo de conversas nem armazena termos do filtro, histórico de navegação, cookies, tokens ou senhas.
+A extensão guarda suas preferências no `browser.storage.local`. As quatro preferências em uso são ativação, esquema de cores, nome escolhido para o assistente e exibição dos controles nativos. Não usa armazenamento sincronizado. Não mantém um arquivo de conversas nem grava termos do filtro, identificadores de conversas, horários, histórico de navegação, cookies, tokens ou senhas no armazenamento persistente.
+
+### Imagens, horários e controles
+
+As 16 imagens decorativas foram geradas para o projeto e estão incluídas em um PNG local. Pessoas retratadas são fictícias; a extensão não importa fotos de contatos nem consulta serviços externos para obter avatares. A associação entre conversa e imagem usa somente informações da página em memória, sem gravar identificadores ou histórico.
+
+Os horários usam dados semânticos fornecidos pela página quando disponíveis. Caso contrário, representam a primeira exibição do item na sessão, com o relógio local, e permanecem fixos nessa sessão. O texto de ajuda e a descrição acessível identificam a origem. Valores de primeira exibição não são um registro histórico de envio. Nenhum desses horários é persistido.
+
+O seletor de emojis insere símbolos no editor existente. O clipe e os atalhos condicionais de voz/vídeo acionam controles nativos disponíveis do ChatGPT. A extensão não envia mensagens, anexos, áudio ou vídeo por um serviço próprio.
 
 ### Rede e terceiros
 
-ChatNoWhatsapp não possui backend, telemetria, publicidade, rastreamento, SDKs de análise nem código remoto. Não realiza requisições para APIs de ChatGPT ou WhatsApp. O fundo e o favicon estão incluídos no pacote e são carregados localmente, sem requisições ao WhatsApp durante o uso. Não compartilha dados e não vende informações.
+ChatNoWhatsapp não possui backend, telemetria, publicidade, rastreamento, SDKs de análise nem código remoto. Não realiza requisições para APIs de ChatGPT ou WhatsApp. Avatares, fundo e favicon estão incluídos no pacote e são carregados localmente, sem requisições a serviços de imagens ou ao WhatsApp durante o uso. Não compartilha dados e não vende informações.
 
 O próprio site ChatGPT continua enviando e recebendo dados para funcionar. O processamento das mensagens pelo serviço é regido pelas políticas da OpenAI, não por esta política. Alterar a aparência não torna o serviço WhatsApp nem acrescenta criptografia de ponta a ponta.
 
@@ -34,11 +42,19 @@ ChatNoWhatsapp changes the presentation of `chatgpt.com` locally. It accesses th
 
 ### Local preferences
 
-The extension stores preferences in `browser.storage.local`. Its four active preferences are activation, color scheme, the chosen assistant name and native-control visibility. It does not use synchronized storage. It does not keep a conversation archive or store filter queries, browsing history, cookies, tokens or passwords.
+The extension stores preferences in `browser.storage.local`. Its four active preferences are activation, color scheme, the chosen assistant name and native-control visibility. It does not use synchronized storage. It does not keep a conversation archive or write filter queries, conversation identifiers, times, browsing history, cookies, tokens or passwords to persistent storage.
+
+### Pictures, times and controls
+
+The 16 decorative pictures were generated for the project and are bundled in a local PNG. Depicted people are fictional; the extension does not import contact photos or query external avatar services. The association between a conversation and its picture uses page information in memory only, without persisting identifiers or history.
+
+Times use semantic data provided by the page when available. Otherwise, they represent when an item first appeared in the session, using the local clock, and remain fixed for that session. Tooltips and accessible descriptions identify the source. First-display values are not a historical sending record. None of these times are persisted.
+
+The emoji picker inserts symbols into the existing editor. The clip and conditional voice/video shortcuts invoke available native ChatGPT controls. The extension does not send messages, attachments, audio or video through a service of its own.
 
 ### Network and third parties
 
-ChatNoWhatsapp has no backend, telemetry, advertising, tracking, analytics SDKs or remote code. It does not make ChatGPT or WhatsApp API requests. Wallpaper and favicon are bundled and loaded locally without contacting WhatsApp during use. It does not share data or sell information.
+ChatNoWhatsapp has no backend, telemetry, advertising, tracking, analytics SDKs or remote code. It does not make ChatGPT or WhatsApp API requests. Avatars, wallpaper and favicon are bundled and loaded locally without contacting image services or WhatsApp during use. It does not share data or sell information.
 
 The ChatGPT website still sends and receives data as part of its normal operation. OpenAI's policies govern that service's processing of messages. Changing the appearance does not turn the service into WhatsApp or add end-to-end encryption.
 

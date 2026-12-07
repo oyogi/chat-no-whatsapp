@@ -145,5 +145,29 @@
   },
   "tabAppearanceHint": {
     "message": "Enquanto o tema está ativo, a aba usa o título WhatsApp e o ícone verde com telefone. O endereço continua chatgpt.com."
+  },
+  "observedTime": {
+    "message": "Exibida nesta sessão às {time}; horário original indisponível."
+  },
+  "nativeTime": {
+    "message": "Horário original: {time}"
+  },
+  "displayedMessage": {
+    "message": "Mensagem exibida nesta conversa"
+  },
+  "insertEmoji": {
+    "message": "Escolher emoji"
+  },
+  "emojiPicker": {
+    "message": "Emojis"
+  },
+  "emojiFailed": {
+    "message": "Posicione o cursor na mensagem e tente novamente."
+  },
+  "voiceChat": {
+    "message": "Abrir modo de voz do ChatGPT"
+  },
+  "videoChat": {
+    "message": "Abrir vídeo do ChatGPT"
   }
 }

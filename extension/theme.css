@@ -15,6 +15,7 @@ html[data-cv-active="true"] {
   --cv-incoming: #ffffff;
   --cv-outgoing: #d9fdd3;
   --cv-accent: #168a54;
+  --cv-link: #1b8755;
   --cv-accent-hover: #137647;
   --cv-accent-contrast: #ffffff;
   --cv-selected: #e7ece8;
@@ -29,7 +30,8 @@ html[data-cv-active="true"] {
   --cv-avatar-size: 48px;
   --cv-list-gutter: 20px;
   --cv-message-padding: 6px 9px;
-  --cv-message-font: 16px;
+  --cv-message-font: 14.2px;
+  --cv-message-line-height: 19px;
   --cv-wallpaper-size: 540px 960px;
   --cv-wallpaper-ink: rgb(234 224 211 / 40%);
   --cv-font: "Roboto Variable", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -70,6 +72,7 @@ html[data-cv-active="true"][data-cv-theme="dark"] {
   --cv-incoming: #242626;
   --cv-outgoing: #144d37;
   --cv-accent: #21c063;
+  --cv-link: #21c063;
   --cv-accent-hover: #32d174;
   --cv-accent-contrast: #0a0a0a;
   --cv-selected: #272b28;
@@ -126,7 +129,7 @@ html[data-cv-active="true"] [data-cv-native-header],
 html[data-cv-active="true"][data-cv-controls="false"] :is(
   [data-cv-native-sidebar-head], [data-cv-native-disclaimer],
   [data-cv-native-summary], [data-cv-native-thoughts]
-):not(:has([data-cv-message], [data-cv-editor], [data-composer-request-card])) {
+):not([data-cv-stream]):not(:has([data-cv-message], [data-cv-stream], [data-cv-editor], [data-composer-request-card])) {
   display: none !important;
 }
 
@@ -312,8 +315,24 @@ html[data-cv-active="true"][data-cv-controls="false"] [data-cv-navigation]
   > div > div:has([data-app-action-sidebar-section-toggle]):not(:has([data-cv-chat-row])) {
   display: none !important;
 }
+html[data-cv-active="true"][data-cv-controls="false"] [data-cv-navigation]
+  [data-app-action-sidebar-section]:not([data-app-action-sidebar-section-collapsed="true"])
+  > h2:not([role="button"], [tabindex], [aria-expanded]):not(:has(button, a, [role="button"], [tabindex], [data-app-action-sidebar-section-toggle])) {
+  display: none !important;
+}
 html[data-cv-active="true"] [data-cv-native-rail-icon] { display: none !important; }
 html[data-cv-active="true"] .cv-rail-glyph { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; pointer-events: none; }
+html[data-cv-active="true"] [data-cv-native-glyph] { display: none !important; }
+html[data-cv-active="true"] .cv-replacement-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+}
+html[data-cv-active="true"] .cv-replacement-glyph > svg { display: block; width: 24px; height: 24px; }
 
 /* The supplied decorative graphic is used locally as a mask, as in its source.
    Attribution and rights information are recorded in THIRD_PARTY_NOTICES. */
@@ -364,12 +383,17 @@ html[data-cv-active="true"] [data-cv-virtual-turn] {
   overflow: visible !important;
   padding: 4px 64px !important;
 }
-html[data-cv-active="true"] [data-cv-message] :where([data-response-body], .markdown, .prose) {
+html[data-cv-active="true"] [data-cv-message] :where([data-response-body], [data-markdown-text-style], .markdown, .prose) {
   min-width: 0 !important;
   max-width: 100% !important;
   color: inherit;
-  font-size: inherit;
-  line-height: inherit;
+  font-family: inherit !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+html[data-cv-active="true"] [data-cv-message] :where(p, li, .text-size-chat, .leading-relaxed) {
+  font-size: inherit !important;
+  line-height: inherit !important;
 }
 
 html[data-cv-active="true"] [data-cv-thread-scroll] {
@@ -424,6 +448,7 @@ html[data-cv-active="true"] .cv-avatar {
   flex: 0 0 auto;
   width: 40px;
   height: 40px;
+  overflow: hidden;
   border-radius: 50%;
   background: var(--cv-avatar-bg);
   color: var(--cv-text);
@@ -432,6 +457,22 @@ html[data-cv-active="true"] .cv-avatar {
 }
 
 html[data-cv-active="true"] .cv-avatar svg { width: 25px; height: 25px; }
+html[data-cv-active="true"] :is(.cv-avatar, .cv-row-avatar) > img,
+html[data-cv-active="true"] :is(.cv-avatar, .cv-row-avatar) > .cv-photo {
+  display: block;
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border-radius: inherit;
+  object-fit: cover;
+}
+html[data-cv-active="true"] .cv-photo {
+  background-image: url("assets/chat-avatars.png");
+  background-size: 400% 400%;
+  background-position: var(--cv-avatar-x, 0%) var(--cv-avatar-y, 0%);
+  background-repeat: no-repeat;
+}
 html[data-cv-active="true"] .cv-contact {
   display: flex;
   flex: 1 1 auto;
@@ -486,11 +527,12 @@ html[data-cv-active="true"] .cv-icon-button {
 }
 
 html[data-cv-active="true"] .cv-icon-button:hover { background: var(--cv-panel-hover); }
-html[data-cv-active="true"] .cv-icon-button svg { display: block; width: 23px; height: 23px; pointer-events: none; }
+html[data-cv-active="true"] .cv-icon-button svg { display: block; width: 24px; height: 24px; pointer-events: none; }
+html[data-cv-active="true"] .cv-header-action { flex-shrink: 0; }
 html[data-cv-active="true"] .cv-icon-button[aria-pressed="true"],
 html[data-cv-active="true"] .cv-icon-button[aria-expanded="true"] { background: var(--cv-selected); }
 html[data-cv-active="true"] .cv-icon-button:disabled { opacity: .45; cursor: default; }
-html[data-cv-active="true"] :where(.cv-icon-button, .cv-menu, .cv-empty-search)[hidden] { display: none !important; }
+html[data-cv-active="true"] :where(.cv-icon-button, .cv-menu, .cv-empty-search, .cv-emoji-popover)[hidden] { display: none !important; }
 
 html[data-cv-active="true"] .cv-sidebar-tools {
   box-sizing: border-box;
@@ -625,6 +667,26 @@ html[data-cv-active="true"] :is(.cv-chat-row, [data-cv-chat-row])::before {
   font: 500 20px/1 var(--cv-font);
   pointer-events: none;
 }
+html[data-cv-active="true"] :is(.cv-chat-row, [data-cv-chat-row]):has(> .cv-row-avatar)::before {
+  display: none;
+}
+html[data-cv-active="true"] .cv-row-avatar {
+  box-sizing: border-box;
+  position: absolute;
+  inset-inline-start: var(--cv-list-gutter);
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--cv-avatar-size);
+  height: var(--cv-avatar-size);
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--cv-avatar-bg);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+html[data-cv-active="true"] .cv-row-avatar > svg { width: 100%; height: 100%; }
 html[data-cv-active="true"][data-cv-controls="false"] [data-cv-chat-row]
   div:has(> .icon-leading-slot):not(:has(button, a, input)) {
   display: none !important;
@@ -673,6 +735,26 @@ html[data-cv-active="true"] [data-cv-chat-link][data-cv-preview]::after {
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+html[data-cv-active="true"] [data-cv-chat-row]:has(> .cv-row-time) [data-cv-chat-link] {
+  padding-inline-end: 64px;
+}
+html[data-cv-active="true"] [data-cv-chat-row]:has(> .cv-row-time) [data-cv-chat-link][data-cv-preview]::after {
+  margin-inline-end: -64px;
+}
+html[data-cv-active="true"] .cv-row-time {
+  position: absolute;
+  inset-block-start: 18px;
+  inset-inline-end: 24px;
+  max-width: 64px;
+  overflow: hidden;
+  color: var(--cv-muted);
+  font: 400 12px/16px var(--cv-font);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: none;
 }
 
 html[data-cv-active="true"] :is(.cv-chat-row, [data-cv-chat-row]) > button:not([data-cv-chat-link]) {
@@ -756,16 +838,44 @@ html[data-cv-active="true"] [data-cv-turn] {
 
 html[data-cv-active="true"] [data-cv-message] {
   box-sizing: border-box;
+  position: relative;
+  width: fit-content;
+  min-width: 0;
+  max-width: var(--cv-bubble-max, 65%);
+  padding: var(--cv-message-padding) !important;
+  color: var(--cv-text) !important;
+  border-radius: 7.5px;
+  box-shadow: var(--cv-shadow);
+  font: 400 var(--cv-message-font)/var(--cv-message-line-height) var(--cv-font);
+  overflow-wrap: anywhere;
+}
+html[data-cv-active="true"] [data-cv-message][data-cv-rich] { --cv-bubble-max: 86%; }
+
+/* Work activity is a separate native branch, before the final response. Paint
+   its safe container once without changing tool controls or inner disclosure. */
+html[data-cv-active="true"] [data-cv-stream] {
+  box-sizing: border-box;
+  position: relative;
+  align-self: flex-start;
   width: fit-content;
   min-width: 0;
   max-width: 86%;
+  margin-inline: 0 auto;
   padding: var(--cv-message-padding) !important;
+  border-radius: 7.5px;
+  background-color: var(--cv-incoming) !important;
   color: var(--cv-text) !important;
-  border-radius: 7px;
   box-shadow: var(--cv-shadow);
-  font-size: var(--cv-message-font);
-  line-height: 1.45;
+  font: 400 var(--cv-message-font)/var(--cv-message-line-height) var(--cv-font);
   overflow-wrap: anywhere;
+  opacity: 1 !important;
+}
+html[data-cv-active="true"] [data-cv-stream] :where(.markdown, .prose, [data-markdown-text-style]) {
+  min-width: 0;
+  max-width: 100%;
+  font-family: inherit !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
 }
 
 html[data-cv-active="true"] [data-cv-message="user"] {
@@ -773,7 +883,6 @@ html[data-cv-active="true"] [data-cv-message="user"] {
   margin-inline-start: auto !important;
   margin-inline-end: 0 !important;
   background: var(--cv-outgoing) !important;
-  border-start-end-radius: 2px;
 }
 
 html[data-cv-active="true"] [data-cv-message="assistant"] {
@@ -781,7 +890,70 @@ html[data-cv-active="true"] [data-cv-message="assistant"] {
   margin-inline-start: 0 !important;
   margin-inline-end: auto !important;
   background: var(--cv-incoming) !important;
-  border-start-start-radius: 2px;
+}
+
+/* Owned tails avoid replacing native pseudoelements used by attachments or code. */
+html[data-cv-active="true"] [data-cv-message]:has(> .cv-bubble-tail) { overflow: visible !important; }
+html[data-cv-active="true"] [data-cv-message="assistant"]:has(> .cv-bubble-tail) { border-start-start-radius: 0; }
+html[data-cv-active="true"] [data-cv-message="user"]:has(> .cv-bubble-tail) { border-start-end-radius: 0; }
+html[data-cv-active="true"] .cv-bubble-tail {
+  position: absolute;
+  inset-block-start: 0;
+  display: block;
+  width: 8px;
+  height: 13px;
+  pointer-events: none;
+}
+html[data-cv-active="true"] [data-cv-message="assistant"] > .cv-bubble-tail {
+  inset-inline-start: -8px;
+  background: var(--cv-incoming);
+  clip-path: polygon(100% 0, 0 0, 0 14%, 100% 100%);
+}
+html[data-cv-active="true"] [data-cv-message="user"] > .cv-bubble-tail {
+  inset-inline-end: -8px;
+  background: var(--cv-outgoing);
+  clip-path: polygon(0 0, 100% 0, 100% 14%, 0 100%);
+}
+html[dir="rtl"][data-cv-active="true"] .cv-bubble-tail { transform: scaleX(-1); }
+
+/* Metadata occupies its own flow area, so long messages, code and tables remain readable. */
+html[data-cv-active="true"] .cv-message-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  min-height: 15px;
+  margin-block-start: 2px;
+  color: var(--cv-muted);
+  font: 400 11px/15px var(--cv-font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
+}
+html[data-cv-active="true"] .cv-message-time { color: inherit; font: inherit; }
+html[data-cv-active="true"] .cv-message-checks { display: inline-flex; align-items: center; }
+html[data-cv-active="true"] .cv-message-checks svg { width: 16px; height: 15px; }
+
+/* For one safe text block, reserve inline space before placing its time over it.
+   A wrap moves that reserved space to the next line; text never sits under time. */
+html[data-cv-active="true"] [data-cv-message][data-cv-inline-meta="true"]:not([data-cv-rich])
+  [data-cv-meta-anchor]::after,
+html[data-cv-active="true"] [data-cv-message][data-cv-inline-meta="true"]:not([data-cv-rich])[data-cv-meta-anchor]::after {
+  content: "";
+  display: inline-block;
+  width: var(--cv-meta-reserve, 44px);
+  height: 1px;
+  vertical-align: baseline;
+}
+html[data-cv-active="true"] [data-cv-message="user"][data-cv-inline-meta="true"] {
+  --cv-meta-reserve: 64px;
+}
+html[data-cv-active="true"] [data-cv-message][data-cv-inline-meta="true"]:not([data-cv-rich]):is([data-cv-meta-anchor], :has([data-cv-meta-anchor]))
+  > .cv-message-meta {
+  position: absolute;
+  inset-inline-end: 8px;
+  inset-block-end: 4px;
+  margin: 0;
 }
 
 html[data-cv-active="true"] [data-cv-message="user"] :where(.user-message-bubble-color, .bg-token-message-surface) {
@@ -794,7 +966,11 @@ html[data-cv-active="true"] [data-cv-message="user"] :where(.user-message-bubble
 html[data-cv-active="true"] [data-cv-message] :where(p, ul, ol) { overflow-wrap: anywhere; }
 html[data-cv-active="true"] [data-cv-message] :where(p, ul, ol):first-child { margin-top: 0; }
 html[data-cv-active="true"] [data-cv-message] :where(p, ul, ol):last-child { margin-bottom: 0; }
-html[data-cv-active="true"] [data-cv-message] a { text-underline-offset: 3px; }
+html[data-cv-active="true"] [data-cv-message] > :is(p, ul, ol):has(+ .cv-message-meta) { margin-bottom: 0 !important; }
+html[data-cv-active="true"] :is([data-cv-message], [data-cv-stream]) a {
+  color: var(--cv-link) !important;
+  text-underline-offset: 3px;
+}
 html[data-cv-active="true"] [data-cv-message] pre {
   box-sizing: border-box;
   max-width: 100%;
@@ -890,6 +1066,7 @@ html[data-cv-active="true"] [data-cv-composer-container] {
 
 html[data-cv-active="true"] [data-cv-composer] {
   box-sizing: border-box;
+  position: relative;
   width: 100% !important;
   max-width: none !important;
   min-width: 0;
@@ -926,7 +1103,7 @@ html[data-cv-active="true"] [data-cv-composer] [data-composer-attachments]:not(:
 
 html[data-cv-active="true"] [data-cv-composer] [data-composer-footer-responsive] {
   display: grid !important;
-  grid-template-columns: 38px minmax(0, 1fr) auto !important;
+  grid-template-columns: auto minmax(0, 1fr) auto !important;
   grid-template-rows: auto !important;
   align-items: end !important;
   gap: 6px !important;
@@ -943,6 +1120,7 @@ html[data-cv-active="true"] [data-composer-footer-responsive] > :where([data-cv-
 html[data-cv-active="true"] [data-composer-footer-responsive]
   > :has(> [data-composer-leading-controls]):has(> [data-composer-trailing-controls]) { display: contents !important; }
 html[data-cv-active="true"] [data-cv-composer] [data-composer-leading-controls] { grid-column: 1 !important; grid-row: 1 !important; align-self: center; }
+html[data-cv-active="true"] :is(.cv-composer-leading, [data-cv-composer-leading]) { display: flex !important; align-items: center; gap: 4px; }
 html[data-cv-active="true"] [data-cv-composer] [data-composer-trailing-controls] { grid-column: 3 !important; grid-row: 1 !important; align-self: center; }
 html[data-cv-active="true"] [data-cv-composer] [data-composer-expansion-control] { grid-column: 2 !important; grid-row: 2 !important; }
 
@@ -991,6 +1169,59 @@ html[data-cv-active="true"] [data-cv-composer] button > svg {
   width: 24px;
   height: 24px;
 }
+html[data-cv-active="true"] [data-cv-icon-control] { font-size: 0 !important; }
+html[data-cv-active="true"][data-cv-controls="false"] [data-cv-proxied-voice] { display: none !important; }
+html[data-cv-active="true"] .cv-emoji-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  padding: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cv-text);
+  cursor: pointer;
+}
+html[data-cv-active="true"] .cv-emoji-button:is(:hover, [aria-expanded="true"]) { background: var(--cv-panel-hover) !important; }
+html[data-cv-active="true"] .cv-emoji-popover {
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 70;
+  inset-inline-start: 0;
+  bottom: calc(100% + 10px);
+  width: 276px;
+  max-width: calc(100vw - 48px);
+  padding: 8px;
+  border: 1px solid var(--cv-border);
+  border-radius: 14px;
+  background: var(--cv-rail);
+  color: var(--cv-text);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 24%);
+  pointer-events: auto;
+}
+html[data-cv-active="true"] .cv-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 2px;
+}
+html[data-cv-active="true"] .cv-emoji-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cv-text);
+  font: 24px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  cursor: pointer;
+}
+html[data-cv-active="true"] .cv-emoji-choice:hover { background: var(--cv-panel-hover); }
 
 html[data-cv-active="true"] [data-cv-composer] :is(button[type="submit"], button[data-testid="send-button"], button[data-testid="stop-button"]) {
   min-width: 38px;
@@ -1057,7 +1288,7 @@ html[data-cv-active="true"] .cv-visually-hidden {
   border: 0;
 }
 
-html[data-cv-active="true"] :where(.cv-icon-button, .cv-filter, .cv-search, .cv-menu [role="menuitem"], .cv-rail a, .cv-rail button):focus-visible {
+html[data-cv-active="true"] :where(.cv-icon-button, .cv-filter, .cv-search, .cv-menu [role="menuitem"], .cv-rail a, .cv-rail button, .cv-emoji-button, .cv-emoji-choice):focus-visible {
   outline: 2px solid var(--cv-focus);
   outline-offset: 3px;
 }
@@ -1117,13 +1348,13 @@ html[data-cv-active="true"] :where(.cv-icon-button, .cv-filter, .cv-search, .cv-
   html[data-cv-active="true"][data-cv-sidebar-open="true"] .cv-backdrop { display: block; position: fixed; z-index: 59; inset: 0; width: 100%; height: 100dvh; margin: 0; padding: 0; border: 0; background: rgb(0 0 0 / 40%); cursor: pointer; }
   html[data-cv-active="true"] :is([data-cv-turn], [data-cv-virtual-turn]) { padding: 4px 12px !important; }
   html[data-cv-active="true"] [data-cv-message-actions] { inset-inline-start: 12px; }
-  html[data-cv-active="true"] [data-cv-message] { max-width: 94%; }
+  html[data-cv-active="true"] :is([data-cv-message], [data-cv-stream]) { max-width: 94%; }
   html[data-cv-active="true"] [data-cv-composer] { padding: 5px 10px !important; border-radius: 28px !important; }
   html[data-cv-active="true"] [data-cv-composer-container],
   html[data-cv-active="true"] [data-cv-composer-dock] { padding: 8px 10px 10px !important; }
   html[data-cv-active="true"] :is([data-cv-home], [data-cv-composer-dock]) [data-cv-composer-container] { padding: 0 !important; }
   html[data-cv-active="true"] [data-cv-home] { padding: 8px 10px 10px !important; }
-  html[data-cv-active="true"] [data-cv-composer] [data-composer-footer-responsive] { grid-template-columns: 34px minmax(0, 1fr) auto !important; gap: 4px !important; }
+  html[data-cv-active="true"] [data-cv-composer] [data-composer-footer-responsive] { grid-template-columns: auto minmax(0, 1fr) auto !important; gap: 4px !important; }
 }
 
 @media (hover: none) { html[data-cv-active="true"] [data-cv-message-actions] { opacity: 1; } }
