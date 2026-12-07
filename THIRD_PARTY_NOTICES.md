@@ -15,9 +15,9 @@ These third-party graphics, the WhatsApp name and related marks are **excluded f
 
 ## WhatsApp interface vectors
 
-The `d`, `fill-rule` and `clip-rule` data for 18 icon designs in `extension/icons.js` are extracted from inline SVGs in the user-supplied WhatsApp references. These vector designs are also **excluded from the MIT license**; the project's original DOM renderer remains MIT licensed.
+The `d`, `fill-rule` and `clip-rule` data for 20 vector designs in `extension/icons.js` are extracted from inline SVGs in the user-supplied WhatsApp references. These vector designs are also **excluded from the MIT license**; the project's original DOM renderer remains MIT licensed.
 
-- Seventeen designs come from `(3) WhatsApp.html` inside `(3) WhatsApp.zip`: `attach`, `emoji`, `more`, `search`, `send`, `newChat`, `phone`, `video`, `chat`, `plus`, `checks`, `clock`, `media`, `status`, `channels`, `communities` and `rowMenu`.
+- Nineteen designs come from `(3) WhatsApp.html` inside `(3) WhatsApp.zip`: `attach`, `emoji`, `more`, `search`, `send`, `newChat`, `phone`, `video`, `chat`, `plus`, `checks`, `clock`, `media`, `status`, `channels`, `communities`, `rowMenu`, `wordmark` (`wa-wordmark`, viewBox `0 0 104 28`) and `group` (`ic-group-filled`).
 - The `microphone` design comes from the earlier `(2) WhatsApp.html` reference.
 
 Only those selected vector attributes are included. The reference documents, vendor JavaScript, contact information and private conversation content are not bundled. The source HTML SHA-256 values are `59cb1f535f52f708e4e835ae67fb290630ac11bb97cfa0ad8eedb3b859dcf196` and `dadc55855f1325779964114db8b967567681c06dbfed29636e00a0fc0e8a94b7`, respectively. No permissive license for these extracted designs was supplied.

@@ -153,6 +153,110 @@
     return remaining ? [] : chunks;
   }
 
+  function ownData(value, key) {
+    if (!value || (typeof value !== "object" && typeof value !== "function")) return undefined;
+    try {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      return descriptor && has(descriptor, "value") ? descriptor.value : undefined;
+    } catch { return undefined; }
+  }
+
+  // Firefox hides page expandos from isolated content scripts. Its native
+  // unwrap API is used only on an already recognized message's DOM hosts.
+  // Page metadata is then read through data descriptors; page getters and
+  // methods, Fiber state/hooks and global application stores are never read.
+  const unwrapNative = typeof globalThis.XPCNativeWrapper === "function" ? ownData(globalThis.XPCNativeWrapper, "unwrap") : null;
+  function pageHost(node) {
+    try { return typeof unwrapNative === "function" ? unwrapNative(node) : node; } catch { return null; }
+  }
+
+  function messageAt(node, options) {
+    const role = options?.role;
+    const ids = options?.ids;
+    if (!node || node.nodeType !== 1 || !Array.isArray(ids) || !["user", "assistant"].includes(role)) return null;
+    const wanted = new Set(ids.slice(0, 32).map(identity).filter(Boolean));
+    if (!wanted.size) return null;
+    const roots = [];
+    const hosts = [];
+    const hostSet = new Set();
+    let boundary;
+    try {
+      boundary = node.closest('[data-virtualized-turn], [data-testid^="conversation-turn-"], main, [role="main"]');
+      for (let host = node, count = 0; host && count < 6; host = host.parentElement, count++) {
+        if (host === boundary && host !== node) break;
+        const exposed = pageHost(host);
+        if (exposed) { hosts.push(exposed); hostSet.add(exposed); }
+        if (host === boundary) break;
+      }
+    } catch { return null; }
+    const boundaryHost = boundary ? pageHost(boundary) : null;
+    const fibers = new Set();
+    for (const host of hosts) {
+      let names;
+      try { names = Object.getOwnPropertyNames(host); } catch { continue; }
+      if (names.length > 256) continue;
+      for (const name of names) {
+        if (/^__reactProps\$/u.test(name)) {
+          const props = ownData(host, name);
+          if (props && typeof props === "object") roots.push(props);
+        } else if (/^__reactFiber\$/u.test(name)) {
+          let fiber = ownData(host, name);
+          while (fiber && typeof fiber === "object" && !fibers.has(fiber) && fibers.size < 16) {
+            fibers.add(fiber);
+            const tag = ownData(fiber, "tag");
+            const state = ownData(fiber, "stateNode");
+            // HostRoot/Portal and the shared outer turn are strict boundaries.
+            if (tag === 3 || tag === 4 || (state === boundaryHost && !hostSet.has(state)) ||
+              ((tag === 5 || tag === 6) && state && !hostSet.has(state))) break;
+            const props = ownData(fiber, "memoizedProps");
+            if (props && typeof props === "object") roots.push(props);
+            fiber = ownData(fiber, "return");
+          }
+        }
+      }
+    }
+    // React's props/Fiber details are a compatibility fallback, not a public
+    // application API. Read only bounded message-shaped records and fail closed
+    // if their original creation time, exact identity or role is unavailable.
+    const fields = ["message", "messages", "messageData", "response", "assistantResponse", "assistantMessage", "acceptedPrompt", "userMessage", "prompt", "item", "items", "data", "props", "children"];
+    const queue = roots.map(value => ({value, depth: 0, inheritedRole: null}));
+    const visited = new Set();
+    for (let cursor = 0; cursor < queue.length && visited.size < 128; cursor++) {
+      const {value, depth, inheritedRole} = queue[cursor];
+      if (!value || typeof value !== "object" || depth > 6 || visited.has(value)) continue;
+      visited.add(value);
+      let array;
+      try { array = Array.isArray(value); } catch { continue; }
+      const authorRole = ownData(ownData(value, "author"), "role");
+      const declaredRole = authorRole ?? ownData(value, "role");
+      const actualRole = declaredRole ?? inheritedRole;
+      const matchesId = ["id", "message_id", "messageId"].some(field => wanted.has(identity(ownData(value, field))));
+      if (matchesId && actualRole === role) {
+        for (const field of CREATE_FIELDS) {
+          const date = parseTimestamp(ownData(value, field));
+          if (date) return date;
+        }
+      }
+      if (depth === 6) continue;
+      if (array) {
+        const length = ownData(value, "length");
+        for (let index = 0; Number.isInteger(length) && index < Math.min(length, 48); index++) {
+          const child = ownData(value, String(index));
+          if (child && typeof child === "object") queue.push({value: child, depth: depth + 1, inheritedRole});
+        }
+      } else {
+        for (const field of fields) {
+          const child = ownData(value, field);
+          if (!child || typeof child !== "object") continue;
+          const fieldRole = ["acceptedPrompt", "userMessage"].includes(field) ? "user" :
+            ["assistantResponse", "assistantMessage"].includes(field) ? "assistant" : actualRole;
+          queue.push({value: child, depth: depth + 1, inheritedRole: fieldRole});
+        }
+      }
+    }
+    return null;
+  }
+
   function createTimestampIndex(document) {
     const conversations = new Map();
     const messages = new Map();
@@ -245,7 +349,7 @@
 
     const lookup = (map, id) => identity(id) && map.has(id) ? new Date(map.get(id).timestamp) : null;
     refresh();
-    return Object.freeze({refresh, conversation: id => lookup(conversations, id), message: id => lookup(messages, id)});
+    return Object.freeze({refresh, conversation: id => lookup(conversations, id), message: id => lookup(messages, id), messageAt});
   }
 
   function createAvatarAssignments(count = 16) {

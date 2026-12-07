@@ -193,5 +193,8 @@
   },
   "lastMessage": {
     "message": "Go to latest message"
+  },
+  "typing": {
+    "message": "typing…"
   }
 }

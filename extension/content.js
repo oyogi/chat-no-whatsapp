@@ -26,6 +26,7 @@
   const metadata = globalThis.ChatNoWhatsappMetadata;
   const timestamps = metadata?.createTimestampIndex(document);
   const pictures = metadata?.createAvatarAssignments(16);
+  const clockRetries = new WeakMap();
   const timeFormat = new Intl.DateTimeFormat(undefined, {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
   const dateFormat = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"});
   const TIME_ATTRIBUTES = ["data-created-at", "data-message-timestamp", "data-timestamp"];
@@ -49,6 +50,7 @@
   let emojiPicker = null;
   let backdrop = null;
   let timer = null;
+  let clockRetryTimer = null;
   let suspended = false;
   let observing = false;
   let tabState = null;
@@ -74,7 +76,8 @@
     appMenu: "App and conversation list options", searchInConversation: "Search in this conversation",
     searchConversationHint: "Search messages already loaded in this conversation",
     previousMatch: "Previous match", nextMatch: "Next match", closeSearch: "Close search",
-    searchResults: "{current} of {total}", noMatches: "No matches", lastMessage: "Go to latest message"
+    searchResults: "{current} of {total}", noMatches: "No matches", lastMessage: "Go to latest message",
+    typing: "typing…"
   };
   const t = (key) => browser.i18n.getMessage(key) || fallback[key] || key;
 
@@ -124,6 +127,14 @@
     plus: "M12 5v14M5 12h14",
     newChat: "M4 4h16v13H8l-4 3V4Zm8 3v7m-3-3.5h6",
     controls: "M4 7h10m4 0h2M4 17h2m4 0h10M14 4v6M8 14v6",
+    folder: "M3 7h7l2 2h9v11H3V7Zm0 0V4h7l2 3",
+    folderPlus: "M3 7h7l2 2h9v11H3V7Zm0 0V4h7l2 3M12 12v5m-2.5-2.5h5",
+    share: "M12 16V3m-4 4 4-4 4 4M5 12v8h14v-8",
+    document: "M6 3h8l4 4v14H6V3Zm8 0v5h4M9 12h6m-6 4h6",
+    archive: "M3 4h18v4H3V4Zm2 4v12h14V8M9 12h6",
+    edit: "m4 16 11-11 4 4L8 20H4v-4Zm9-9 4 4",
+    trash: "M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
+    download: "M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4",
     close: "m6 6 12 12M6 18 18 6",
     previous: "m6 15 6-6 6 6",
     next: "m6 9 6 6 6-6",
@@ -167,7 +178,7 @@
     node.type = "button";
     node.title = label;
     node.setAttribute("aria-label", label);
-    node.append(icon(name));
+    if (name) node.append(icon(name));
     node.addEventListener("click", action);
     return node;
   }
@@ -280,6 +291,58 @@
     if (returnFocus) trigger.focus();
   }
 
+  function actionGlyph(label) {
+    if (/search|pesquis|buscar/i.test(label)) return "search";
+    if (/new project|novo projeto|criar projeto/i.test(label)) return "folderPlus";
+    if (/options|opções|actions|ações|more|mais/i.test(label)) return "more";
+    if (/project|projeto/i.test(label)) return "folder";
+    if (/share|compartilh/i.test(label)) return "share";
+    if (/summary|resumo|result|details|detalhes/i.test(label)) return "document";
+    if (/modelo?|reasoning|racioc|settings|configura/i.test(label)) return "controls";
+    if (/perfil|profile|conta|account/i.test(label)) return "person";
+    if (/archive|arquivar/i.test(label)) return "archive";
+    if (/rename|renomear|edit|editar/i.test(label)) return "edit";
+    if (/delete|excluir|apagar/i.test(label)) return "trash";
+    if (/download|baixar/i.test(label)) return "download";
+    return null;
+  }
+
+  function nativeActionIcon(target) {
+    const source = [...target.querySelectorAll("svg")].find(node => !node.closest("[data-cv-owned]"));
+    if (!source) return null;
+    const namespace = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(namespace, "svg");
+    const allowed = new Set(["g", "path", "circle", "ellipse", "rect", "line", "polyline", "polygon"]);
+    const attributes = new Set(["d", "x", "y", "x1", "x2", "y1", "y2", "cx", "cy", "r", "rx", "ry", "width", "height", "points", "transform", "fill-rule", "clip-rule", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset", "opacity"]);
+    const seen = new Set();
+    let remaining = 80;
+    const copy = (node, depth = 0) => {
+      if (!node || depth > 8 || --remaining < 0 || seen.has(node)) return null;
+      seen.add(node);
+      if (node.localName === "use") {
+        const href = node.getAttribute("href") || node.getAttributeNS("http://www.w3.org/1999/xlink", "href");
+        if (!href?.startsWith("#") || href.length > 160) return null;
+        return copy(document.getElementById(href.slice(1)), depth + 1);
+      }
+      const tag = node.localName === "symbol" ? "g" : node.localName;
+      if (!allowed.has(tag)) return null;
+      const result = document.createElementNS(namespace, tag);
+      for (const attribute of node.attributes) {
+        if (attributes.has(attribute.name) && attribute.value.length <= 16000 && !/url\s*\(/i.test(attribute.value)) result.setAttribute(attribute.name, attribute.value);
+      }
+      for (const attribute of ["fill", "stroke"]) if (node.hasAttribute(attribute)) result.setAttribute(attribute, node.getAttribute(attribute) === "none" ? "none" : "currentColor");
+      for (const child of node.children) { const geometry = copy(child, depth + 1); if (geometry) result.append(geometry); }
+      return result;
+    };
+    // Copy geometry only: never listeners, styles, foreign objects, images or
+    // external <use> resources, nor the theme's hidden-original-glyph marker.
+    const style = getComputedStyle(source);
+    for (const [key, value] of Object.entries({viewBox: source.getAttribute("viewBox") || "0 0 24 24", width: "24", height: "24", fill: style.fill === "none" ? "none" : "currentColor", "aria-hidden": "true", focusable: "false", "data-cv-native-action-icon": ""})) svg.setAttribute(key, value);
+    if (style.stroke && style.stroke !== "none") { svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", source.getAttribute("stroke-width") || style.strokeWidth); }
+    for (const child of source.children) { const geometry = copy(child); if (geometry) svg.append(geometry); }
+    return svg.querySelector("path, circle, ellipse, rect, line, polyline, polygon") ? svg : null;
+  }
+
   function nativeActions(scope) {
     const actions = [], seen = new Set(), labels = new Set();
     const add = (node, surface = false) => {
@@ -289,11 +352,11 @@
       if (!label || labels.has(fold(label))) return;
       seen.add(target);
       labels.add(fold(label));
-      const glyph = /search|pesquis|buscar/i.test(label) ? "search" : /modelo?|reasoning|racioc/i.test(label) ? "controls" : /perfil|profile|conta|account/i.test(label) ? "person" : "chat";
+      const glyph = actionGlyph(label);
       actions.push({target, label, glyph, surface});
     };
     if (scope === "app" && sidebar) {
-      for (const target of sidebar.querySelectorAll('[data-initial-home-action="search"], [data-testid="search-history-button"], button[aria-label*="new project" i], button[aria-label*="novo projeto" i], button[aria-label*="chat sidebar options" i], button[aria-label="Opções da barra lateral de chats"]')) add(target);
+      for (const target of sidebar.querySelectorAll('[data-initial-home-action="search"], [data-testid="search-history-button"], [data-app-action-sidebar-project-create], button[aria-label*="new project" i], button[aria-label*="novo projeto" i], button[aria-label*="sidebar options" i], button[aria-label*="project sidebar" i], button[aria-label^="Opções da barra lateral"]')) add(target);
       for (const target of sidebar.querySelectorAll('[data-sidebar-destination]')) if (!target.closest('[data-cv-rail]')) add(target);
       for (const target of sidebar.querySelectorAll('[data-testid="profile-button"], button[aria-label*="profile" i], button[aria-label*="perfil" i]')) if (!target.closest('[data-cv-rail]')) add(target);
     } else if (scope === "chat" && main) {
@@ -380,7 +443,9 @@
   function populateMenu(menu, scope) {
     menu.replaceChildren();
     for (const action of nativeActions(scope)) {
-      const item = button(action.glyph, action.label, () => invokeNative(action, item), "cv-native-action");
+      const item = button(null, action.label, () => invokeNative(action, item), "cv-native-action");
+      const glyph = nativeActionIcon(action.target) || (action.glyph ? icon(action.glyph) : null);
+      if (glyph) item.append(glyph);
       item.disabled = action.target.disabled || action.target.getAttribute("aria-disabled") === "true";
       item.setAttribute("role", "menuitem");
       item.append(element("span", "cv-menu-label", action.label));
@@ -399,7 +464,7 @@
       add("restore", "restoreChatGPT", item => { updateSettings({enabled: false}, item); closeMenu(true); });
     } else if (!menu.children.length) {
       add("search", "searchInConversation", () => { closeMenu(); openConversationSearch(); });
-      add("chat", "lastMessage", () => { closeMenu(true); [...main.querySelectorAll(MESSAGE)].at(-1)?.scrollIntoView({block: "center", behavior: "smooth"}); });
+      add("next", "lastMessage", () => { closeMenu(true); [...main.querySelectorAll(MESSAGE)].at(-1)?.scrollIntoView({block: "center", behavior: "smooth"}); });
     }
   }
 
@@ -508,7 +573,12 @@
     const target = sidebar.querySelector("[data-sidebar-navigation-root]") || sidebar;
     sidebarTools = own(element("div", "cv-sidebar-tools"));
     const heading = element("div", "cv-sidebar-heading");
-    heading.append(element("h2", "", "WhatsApp"));
+    const wordmark = icon("wordmark");
+    wordmark.classList.add("cv-wordmark");
+    const title = element("h2");
+    title.setAttribute("aria-label", "WhatsApp");
+    title.append(element("span", "cv-visually-hidden", "WhatsApp"), wordmark);
+    heading.append(title);
     const actions = element("div", "cv-header-actions");
     actions.append(menuButton("app"), newChatLink(), button("close", t("closeSidebar"), () => setSidebar(false), "cv-sidebar-close"));
     heading.append(actions);
@@ -645,11 +715,15 @@
       const ids = [fromPath, node.getAttribute("data-sidebar-archive-chatgpt-id"), node.getAttribute("data-sidebar-chatgpt-conversation-key"), node.getAttribute("data-app-action-sidebar-thread-id")];
       for (const id of ids) { const date = id && timestamps?.conversation(id); if (date) return {date, source: "native"}; }
     } else {
+      const ids = new Set();
       for (const attribute of MESSAGE_IDS) {
         const id = node.closest(`[${attribute}]`)?.getAttribute(attribute);
         if (!id) continue;
-        for (const candidate of id.split(/[\s,]+/)) { const date = timestamps?.message(candidate); if (date) return {date, source: "native"}; }
+        for (const candidate of id.split(/[\s,]+/)) { ids.add(candidate); const date = timestamps?.message(candidate); if (date) return {date, source: "native"}; }
       }
+      const role = node.matches(USER_MESSAGE) ? "user" : "assistant";
+      const fromMessage = timestamps?.messageAt?.(node, {ids: [...ids], role});
+      if (fromMessage) return {date: fromMessage, source: "native"};
     }
     return null;
   }
@@ -667,7 +741,18 @@
     time.setAttribute("data-cv-time-source", stamp.source);
   }
 
-  function decorateRow(row, key, stamp) {
+  function setProjectAvatar(avatar, project) {
+    avatar.classList.toggle("cv-project-avatar", project);
+    let badge = avatar.querySelector(":scope > .cv-project-badge");
+    if (project && !badge) {
+      badge = element("span", "cv-project-badge");
+      badge.setAttribute("aria-hidden", "true");
+      badge.append(icon("group"));
+      avatar.append(badge);
+    } else if (!project) badge?.remove();
+  }
+
+  function decorateRow(row, key, stamp, kind) {
     let avatar = row.querySelector(":scope > .cv-row-avatar");
     if (!avatar) {
       avatar = own(element("span", "cv-row-avatar"));
@@ -675,11 +760,62 @@
       row.append(avatar);
     }
     setPhoto(avatar, key);
+    setProjectAvatar(avatar, kind === "project");
     let time = row.querySelector(":scope > .cv-row-time");
     if (stamp) {
       if (!time) { time = own(element("time", "cv-row-time")); row.append(time); }
       updateTime(time, stamp);
     } else if (time) { time.remove(); owned.delete(time); }
+  }
+
+  function showTyping(parent, active) {
+    let indicator = parent?.querySelector(":scope > .cv-typing");
+    if (active && parent && !indicator) {
+      indicator = own(element("span", "cv-typing"));
+      const dots = element("span", "cv-typing-dots");
+      dots.setAttribute("aria-hidden", "true");
+      dots.append(element("i"), element("i"), element("i"));
+      indicator.append(dots, element("span", "cv-typing-label", t("typing")));
+      parent.append(indicator);
+    } else if (!active && indicator) { indicator.remove(); owned.delete(indicator); }
+    if (active) mark(parent, "data-cv-typing", "true");
+    else if (parent) restoreAttribute(parent, "data-cv-typing");
+  }
+
+  function nativeGenerationActive() {
+    for (const node of main.querySelectorAll('[data-is-streaming="true"], [data-talvt-turn-state], [data-cv-composer] button, button[data-testid="stop-button"]')) {
+      if (node.closest('[data-cv-owned], [role="dialog"], [role="menu"]') || !node.getClientRects().length || node.disabled) continue;
+      if (node.getAttribute("data-is-streaming") === "true" || /^(?:streaming|running|in_progress|in-progress|generating)$/.test(node.getAttribute("data-talvt-turn-state") || "")) return true;
+      const label = `${node.getAttribute("aria-label") || ""} ${node.getAttribute("data-testid") || ""}`;
+      if (/stop|parar|interromper/i.test(label) && !/dictat|ditad|record|grava|voice|voz|audio|áudio/i.test(label)) return true;
+    }
+    return false;
+  }
+
+  function rowIndicators(row, current) {
+    const processing = /processing|processando|in progress|em andamento|generating|gerando|respondendo|responding|thinking|pensando|running|working/i;
+    const candidates = [...row.querySelectorAll('[role="status"], [role="progressbar"], [role="img"][aria-label], [data-sidebar-status]')].filter(node => !node.closest('[data-cv-owned], [role="menu"], [role="listbox"], [role="dialog"], button'));
+    let typing = /^(?:processing|running|streaming|in_progress|in-progress|generating)$/.test(row.getAttribute("data-sidebar-indicator") || row.getAttribute("data-app-action-sidebar-thread-status") || "") || row.getAttribute("aria-busy") === "true";
+    const visible = [];
+    for (const node of candidates) {
+      const label = `${node.getAttribute("aria-label") || ""} ${node.getAttribute("title") || ""} ${node.getAttribute("data-sidebar-status") || ""}`;
+      const progress = processing.test(label) || node.getAttribute("role") === "progressbar";
+      const clock = /scheduled|agendad|clock|rel[oó]gio/i.test(label);
+      if (!progress && !clock && node.getAttribute("role") === "img") continue;
+      visible.push(node);
+      if (progress) { typing = true; mark(node, "data-cv-row-progress"); current.progress.add(node); }
+    }
+    if (visible.length) {
+      let host = visible[0];
+      while (host.parentElement && host.parentElement !== row && !host.parentElement.querySelector('a, button, [data-cv-chat-link], [data-thread-title], [role="menu"]')) host = host.parentElement;
+      // This branch owns only native status badges. Keep it in React's DOM;
+      // CSS places it on the lower line without moving or replacing its nodes.
+      mark(host, "data-cv-row-status"); current.hosts.add(host);
+      for (let parent = host.parentElement; parent && parent !== row; parent = parent.parentElement) {
+        mark(parent, "data-cv-row-status-shell"); current.shells.add(parent);
+      }
+    }
+    return typing;
   }
 
   function decorateMessage(message, role) {
@@ -913,6 +1049,10 @@
     let matches = 0;
     let headerKey = `chat:${location.pathname}`;
     let headerName = settings.contactName;
+    let headerProject = false;
+    const generating = nativeGenerationActive();
+    let headerTyping = generating;
+    const indicators = {hosts: new Set(), progress: new Set(), shells: new Set()};
     for (const [row, {kind, link}] of rows) {
       const titleNode = row.querySelector("[data-thread-title], [data-marquee-content]") || link;
       const title = row.getAttribute("data-app-action-sidebar-project-label") || nativeText(titleNode);
@@ -921,13 +1061,13 @@
       mark(row, "data-cv-row-kind", kind);
       mark(row, "data-cv-initial", initial.toLocaleUpperCase());
       mark(link, "data-cv-chat-link");
-      for (const control of row.querySelectorAll('button[aria-label="Ações do chat"], button[aria-label="Opções do chat"], button[aria-label="Opções da conversa"], button[aria-label*="chat actions" i], button[aria-label*="chat options" i], button[aria-label*="conversation options" i], button[aria-label^="Ações do projeto"], button[aria-label*="project actions" i]')) {
+      for (const control of row.querySelectorAll('button[aria-label="Ações do chat"], button[aria-label="Opções do chat"], button[aria-label="Opções da conversa"], button[aria-label*="chat actions" i], button[aria-label*="chat options" i], button[aria-label*="conversation options" i], button[aria-label^="Ações do projeto"], button[aria-label^="Opções do projeto"], button[aria-label*="project actions" i], button[aria-label*="project options" i]')) {
         replaceGlyph(control, "rowMenu");
         mark(control, "data-cv-row-menu-control");
       }
       const subtitle = row.querySelector("[data-thread-subtitle], [data-sidebar-item-description]");
       let preview = subtitle?.textContent?.trim() || t(kind === "chat" ? "conversationLabel" : kind === "project" ? "projectLabel" : "taskLabel");
-      const selected = link.getAttribute("aria-current") === "page" || row.getAttribute("data-app-action-sidebar-thread-active") === "true" || (link.getAttribute("href")?.startsWith("/c/") && new URL(link.href, location.origin).pathname === location.pathname);
+      const selected = link.getAttribute("aria-current") === "page" || row.getAttribute("aria-current") === "page" || row.getAttribute("data-app-action-sidebar-thread-active") === "true" || row.getAttribute("data-app-action-sidebar-thread-selected") === "true" || (link.getAttribute("href")?.startsWith("/c/") && new URL(link.href, location.origin).pathname === location.pathname);
       if (selected && kind === "chat") {
         const message = [...main.querySelectorAll(MESSAGE)].at(-1);
         const body = message?.querySelector('[data-markdown-text-style="assistant-message"], [data-response-body]') || message;
@@ -935,17 +1075,25 @@
         if (latest) preview = Array.from(latest).slice(0, 100).join("");
       }
       mark(link, "data-cv-preview", preview);
+      const typing = rowIndicators(row, indicators) || (selected && generating);
+      if (typing) mark(row, "data-cv-row-typing", "true");
+      else restoreAttribute(row, "data-cv-row-typing");
+      showTyping(link, typing);
       const key = rowKey(row, link, kind, title);
-      if (selected) { headerKey = key; if (settings.contactName === api.defaults.contactName && title) headerName = title; }
-      decorateRow(row, key, timestamp(row, key, true));
+      if (selected) { headerKey = key; headerTyping = typing; headerProject = kind === "project"; if (settings.contactName === api.defaults.contactName && title) headerName = title; }
+      decorateRow(row, key, timestamp(row, key, true), kind);
       const visible = (category === "all" || kind === category) && (!needle || fold(title).includes(needle));
       if (visible) { restoreAttribute(row, "data-cv-filtered"); matches++; }
       else mark(row, "data-cv-filtered");
     }
+    for (const [name, current] of [["data-cv-row-status", indicators.hosts], ["data-cv-row-progress", indicators.progress], ["data-cv-row-status-shell", indicators.shells]]) {
+      for (const previous of sidebar.querySelectorAll(`[${name}]`)) if (!current.has(previous)) restoreAttribute(previous, name);
+    }
     const headerAvatar = header?.querySelector(".cv-avatar");
-    if (headerAvatar) setPhoto(headerAvatar, headerKey);
+    if (headerAvatar) { setPhoto(headerAvatar, headerKey); setProjectAvatar(headerAvatar, headerProject); }
     const contact = header?.querySelector(".cv-contact-name");
     if (contact && contact.textContent !== headerName) contact.textContent = headerName;
+    showTyping(header?.querySelector(".cv-contact"), headerTyping);
     if (searchStatus) {
       const empty = Boolean(needle && !matches);
       if (searchStatus.hidden === empty) searchStatus.hidden = !empty;
@@ -1051,9 +1199,16 @@
         }
       }
     }
-    // Detached native nodes should not be retained during long SPA sessions.
-    for (const node of tracked.keys()) if (!node.isConnected) tracked.delete(node);
-    for (const node of owned) if (!node.isConnected) owned.delete(node);
+    // Virtualized native nodes can be reinserted later. Restore them before
+    // releasing references, so an old decoration never becomes their baseline.
+    for (const [node, attributes] of tracked) if (!node.isConnected) {
+      for (const [name, original] of attributes) {
+        if (original === null) node.removeAttribute(name);
+        else node.setAttribute(name, original);
+      }
+      tracked.delete(node);
+    }
+    for (const node of owned) if (!node.isConnected) { node.remove(); owned.delete(node); }
   }
 
   function updateEditorPlaceholder(editor) {
@@ -1135,6 +1290,8 @@
   function deactivate() {
     clearTimeout(timer);
     timer = null;
+    clearTimeout(clockRetryTimer);
+    clockRetryTimer = null;
     restoreTab();
     closeMenu();
     clearNativeAction();
@@ -1155,6 +1312,7 @@
     if (suspended || !settings.enabled) { deactivate(); return; }
     if (currentRoute !== location.pathname) {
       currentRoute = location.pathname; summaryVisible = false;
+      clearTimeout(clockRetryTimer); clockRetryTimer = null;
       closeConversationSearch(); clearNativeAction();
       for (const panel of document.querySelectorAll("[data-cv-surface-visible]")) restoreAttribute(panel, "data-cv-surface-visible");
     }
@@ -1220,6 +1378,15 @@
       if (target?.closest("[data-cv-owned]")) continue;
       if (metadataChanged(record)) { schedule(); break; }
       if (conversationSearch && !conversationSearch.panel.hidden && target?.closest("[data-cv-message]") && record.type === "characterData") { schedule(); break; }
+      const unstamped = target?.closest('[data-cv-message][data-cv-time-known="false"]');
+      if (unstamped && (record.type === "characterData" || (record.type === "childList" && [...record.addedNodes, ...record.removedNodes].some(node => node.nodeType === Node.TEXT_NODE)))) {
+        // Original message props may arrive after the first token. Retry only
+        // while native text changes, at most once a second for each message.
+        const now = performance.now();
+        const remaining = 1000 - (now - (clockRetries.get(unstamped) ?? -Infinity));
+        if (remaining <= 0) { clockRetries.set(unstamped, now); schedule(); }
+        else if (!clockRetryTimer) clockRetryTimer = setTimeout(() => { clockRetryTimer = null; schedule(); }, remaining);
+      }
       // Native rename actions can update only a text node. React to sidebar
       // text without rescanning the transcript on every streamed token.
       if (sidebar?.contains(target) && ["characterData", "childList"].includes(record.type)) { schedule(); break; }
@@ -1239,7 +1406,7 @@
     settings = api.normalize(next);
     if (settings.enabled && !suspended) {
       if (!observing) {
-        observer.observe(document.body, {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["data-message-author-role", "data-user-message-bubble", "data-chatgpt-assistant-response", "data-chatgpt-agent-turn-start", "data-testid", "aria-label", "disabled", "datetime", "data-dictation-button", "data-composer-placement", "data-app-shell-main-surface", "data-app-shell-sidebar-open", ...TIME_ATTRIBUTES, ...ROW_TIME_ATTRIBUTES, ...MESSAGE_IDS]});
+        observer.observe(document.body, {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["data-message-author-role", "data-user-message-bubble", "data-chatgpt-assistant-response", "data-chatgpt-agent-turn-start", "data-testid", "aria-label", "disabled", "datetime", "data-dictation-button", "data-composer-placement", "data-app-shell-main-surface", "data-app-shell-sidebar-open", "aria-busy", "aria-current", "data-selected", "data-sidebar-indicator", "data-sidebar-status", "data-app-action-sidebar-thread-status", "data-app-action-sidebar-thread-active", "data-app-action-sidebar-thread-selected", "data-is-streaming", "data-talvt-turn-state", ...TIME_ATTRIBUTES, ...ROW_TIME_ATTRIBUTES, ...MESSAGE_IDS]});
         observing = true;
       }
       refresh();
