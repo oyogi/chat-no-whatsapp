@@ -13,7 +13,6 @@
       <img src="../assets/combined-icon.svg" alt="" width="32" height="32">
       <div>
         <h1>ChatNoWhatsapp</h1>
-        <p data-i18n="popupSubtitle">A familiar look for ChatGPT</p>
       </div>
     </header>
 
@@ -23,7 +22,6 @@
         <label class="switch-row main-switch" for="enabled">
           <span>
             <span class="label" data-i18n="enabledLabel">Enable theme</span>
-            <span class="hint" data-i18n="enabledHint">Applies to your ChatGPT tabs.</span>
           </span>
           <input id="enabled" name="enabled" type="checkbox" role="switch">
           <span class="switch" aria-hidden="true"></span>
@@ -45,12 +43,9 @@
           <input id="contactName" name="contactName" type="text" maxlength="40" autocomplete="off" spellcheck="false" dir="auto">
         </label>
 
-        <p class="hint tab-note" data-i18n="tabAppearanceHint">While enabled, the tab uses the WhatsApp title and appearance.</p>
-
         <label class="switch-row native-controls" for="nativeControls">
           <span>
             <span class="label" data-i18n="nativeControlsLabel">Show original controls</span>
-            <span class="hint" data-i18n="nativeControlsHint">Keep extra ChatGPT controls visible.</span>
           </span>
           <input id="nativeControls" name="nativeControls" type="checkbox" role="switch">
           <span class="switch" aria-hidden="true"></span>
@@ -63,13 +58,6 @@
       </div>
     </main>
 
-    <footer>
-      <div class="footer-actions">
-        <button id="reset" class="text-button" type="button" data-i18n="resetButton" disabled>Reset settings</button>
-        <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" data-i18n="openChatGPT">Open ChatGPT</a>
-      </div>
-      <p class="privacy-note" data-i18n="privacyNotice">Settings stay in this browser. ChatNoWhatsapp does not collect or transmit your conversations.</p>
-      <p class="affiliation-note" data-i18n="affiliationNotice">Independent project. Not affiliated with OpenAI, WhatsApp or Meta.</p>
-    </footer>
+    <footer><button id="reset" class="text-button" type="button" data-i18n="resetButton" disabled>Reset settings</button></footer>
   </body>
 </html>

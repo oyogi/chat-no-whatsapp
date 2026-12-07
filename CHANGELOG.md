@@ -2,6 +2,20 @@
 
 Notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.4 — 2026-12-07
+
+### Fixed
+
+- Open native Radix message menus directly from bubble chevrons; retain the compatible fallback where no native dropdown exists. Invoke native chat-menu triggers through their actual keyboard semantics.
+- Recover original times from the message's own native menu or its associated message metadata. Clock-only labels remain clock-only, without fabricated dates.
+- Restore opaque native sidebar popover backgrounds and ensure long drafts scroll only inside the editor. Keep send and attachment wrappers clear of clipping.
+- Wait for a valid conversation/editor on first activation while retaining the theme during subsequent SPA transitions.
+
+### Changed
+
+- Compact the popup to settings and reset/error controls, preserving existing preferences and the extension ID.
+- Replace the extension icon with an original white sixfold knot inside a solid green chat bubble.
+
 ## 0.7.3 — 2026-12-07
 
 ### Fixed

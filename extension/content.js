@@ -48,6 +48,7 @@
   const timestamps = metadata?.createTimestampIndex(document);
   const pictures = metadata?.createAvatarAssignments(16);
   const clockRetries = new WeakMap();
+  const menuTimes = new Map();
   const conversationActivity = new Map();
   const messageActionGroups = new Map();
   const composerStates = new WeakMap();
@@ -424,6 +425,73 @@
     return actions;
   }
 
+  function nativeMenuTrigger(target) {
+    return target?.getAttribute("aria-haspopup") === "menu" &&
+      (target.id.startsWith("radix-") || target.hasAttribute("commandfor") || target.hasAttribute("popovertarget"));
+  }
+
+  function linkedMenus(target) {
+    const result = new Set();
+    for (const id of [target.getAttribute("aria-controls"), target.getAttribute("commandfor"), target.getAttribute("popovertarget")]) {
+      const node = id && document.getElementById(id);
+      if (node) result.add(node.closest('[data-native-menu-surface], [role="menu"]') || node);
+    }
+    if (target.id) for (const menu of document.querySelectorAll('[role="menu"], [data-native-menu-surface]')) {
+      if (menu.getAttribute("aria-labelledby") === target.id || menu.getAttribute("data-native-menu-surface") === target.id) result.add(menu);
+    }
+    return [...result];
+  }
+
+  function menuTimestamp(menu) {
+    for (const item of menu.querySelectorAll('time[datetime], [data-message-timestamp], [data-created-at]')) {
+      const date = parseTimestamp(item.getAttribute("datetime") || item.getAttribute("data-message-timestamp") || item.getAttribute("data-created-at"));
+      if (date) return {date, source: "native-menu"};
+    }
+    // Radix renders the message's original time as a non-action row. Accept
+    // only a short timestamp label, not quoted conversation text or actions.
+    for (const item of menu.querySelectorAll('div, span, time, [role="menuitem"]')) {
+      const action = item.closest('[role="menuitem"], button, a');
+      if (item.children.length || (action && !action.matches('[aria-disabled="true"], [disabled], [data-disabled]'))) continue;
+      const label = item.textContent.trim();
+      if (!label || label.length > 100) continue;
+      const match = /\b(\d{1,2}):(\d{2})(?:\s*(am|pm))?\b/i.exec(label);
+      if (!match || /\b(?:retry|again|branch|novamente|ramifica|copiar|copy)\b/i.test(label)) continue;
+      const rest = label.slice(0, match.index) + label.slice(match.index + match[0].length);
+      if (rest.trim() && !/[\d]|today|yesterday|hoje|ontem|sent|enviad|created|criad|horário|time|\b(?:jan|feb|fev|mar|apr|abr|may|mai|jun|jul|aug|ago|sep|set|oct|out|nov|dec|dez)\b/i.test(rest)) continue;
+      let hour = Number(match[1]); const minute = Number(match[2]);
+      if (minute > 59 || hour > 23 || (match[3] && (hour < 1 || hour > 12))) continue;
+      if (match[3]) hour = hour % 12 + (match[3].toLowerCase() === "pm" ? 12 : 0);
+      return {display: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`, label, source: "native-menu"};
+    }
+    return null;
+  }
+
+  function rememberMenuTime(message, target, candidates = linkedMenus(target)) {
+    if (!message?.isConnected) return;
+    const key = messageKey(message, message.matches(USER_MESSAGE) ? "user" : "assistant");
+    if (!key) return;
+    const role = message.matches(USER_MESSAGE) ? "user" : "assistant";
+    const ids = MESSAGE_IDS.flatMap(attribute => (message.closest(`[${attribute}]`)?.getAttribute(attribute) || "").split(/[\s,]+/)).filter(Boolean);
+    const native = candidates.map(menuTimestamp).find(Boolean);
+    const date = !native && !menuTimes.has(key) && timestamps?.messageAt?.(target, {ids: [...new Set(ids)], role});
+    const stamp = native || (date ? {date, source: "native-menu"} : null);
+    if (stamp) {
+      const previous = menuTimes.get(key);
+      if (previous?.display === stamp.display && previous?.date?.getTime() === stamp.date?.getTime()) return;
+      if (menuTimes.size >= 2000) menuTimes.delete(menuTimes.keys().next().value);
+      menuTimes.set(key, stamp);
+      schedule();
+      return;
+    }
+  }
+
+  function activateNative(target) {
+    if (nativeMenuTrigger(target) && target.id.startsWith("radix-") && !target.hasAttribute("commandfor")) {
+      // Radix DropdownMenu.Trigger opens on keydown or pointerdown, not click.
+      target.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowDown", code: "ArrowDown", bubbles: true, cancelable: true}));
+    } else target.click();
+  }
+
   function clearNativeAction(returnFocus = false) {
     if (!nativeAction) return;
     const state = nativeAction;
@@ -439,7 +507,7 @@
         (focused === document.body || focused === state.target || !focused?.isConnected)) state.returnFocus.focus();
   }
 
-  function invokeNative(action, origin) {
+  function invokeNative(action, origin, message = null) {
     const {target, surface} = action;
     if (!target.isConnected || target.disabled || target.getAttribute("aria-disabled") === "true") return;
     const bounds = origin.getBoundingClientRect();
@@ -464,9 +532,9 @@
     for (let parent = target.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
       if (getComputedStyle(parent).display === "none") hosts.push(parent);
     }
-    const hidden = hosts.length > 0 || getComputedStyle(target).display === "none";
+    const hidden = hosts.length > 0 || getComputedStyle(target).display === "none" || nativeMenuTrigger(target);
     if (!hidden) {
-      target.click();
+      activateNative(target);
       queueMicrotask(() => {
         // Copy-like actions leave focus behind when their proxy disappears.
         // Respect native popups or editors that deliberately took that focus.
@@ -482,6 +550,7 @@
     document.head.append(style);
     for (const host of hosts) mark(host, "data-cv-action-host");
     mark(target, "data-cv-action-anchor");
+    const beforeMenus = new Set([...document.querySelectorAll('[role="menu"], [data-native-menu-surface]')].filter(visibleSurface));
     const state = {target, hosts, style, returnFocus, seenOpen: false, observer: null, timer: null};
     nativeAction = state;
     const update = () => {
@@ -490,12 +559,21 @@
       const open = target.getAttribute("aria-expanded") === "true" || target.getAttribute("data-state") === "open" ||
         [...document.querySelectorAll('[role="menu"], [role="listbox"], [role="dialog"], [data-popover-content], [data-dropdown-overlay]')]
           .some(node => !node.closest('[data-cv-owned]') && !node.hidden && node.getClientRects().length > 0);
-      if (open) { state.seenOpen = true; clearTimeout(state.timer); }
+      const linked = linkedMenus(target);
+      const opened = linked.filter(node => visibleSurface(node) || node.matches(":popover-open"));
+      if (message) {
+        if (linked.length) rememberMenuTime(message, target, linked);
+        else if (target.getAttribute("aria-expanded") === "true") {
+          const fresh = [...document.querySelectorAll('[role="menu"]')].filter(node => visibleSurface(node) && !beforeMenus.has(node) && !node.closest('[data-cv-owned]'));
+          if (fresh.length === 1) rememberMenuTime(message, target, fresh);
+        }
+      }
+      if (open || opened.length) { state.seenOpen = true; clearTimeout(state.timer); }
       else if (state.seenOpen) clearNativeAction(true);
     };
     state.observer = new MutationObserver(update);
-    state.observer.observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ["aria-expanded", "data-state", "hidden"]});
-    target.click();
+    state.observer.observe(document.body, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["aria-expanded", "data-state", "hidden"]});
+    activateNative(target);
     requestAnimationFrame(update);
     // Copy and similar actions open no surface. Their temporary positioning
     // must not linger until another click or retain a disconnected action bar.
@@ -553,7 +631,7 @@
         // Resolve the same labelled action in its current scope at click time.
         const current = nativeActions(scope, message).find(candidate => candidate.label === binding.label && candidate.glyph === binding.glyph);
         if (!current || current.target.disabled || current.target.getAttribute("aria-disabled") === "true") { closeMenu(true); return; }
-        invokeNative(current, item);
+        invokeNative(current, item, message);
       }, "cv-native-action");
       const glyph = nativeActionIcon(action.target) || (action.glyph ? icon(action.glyph) : null);
       if (glyph) item.append(glyph);
@@ -584,6 +662,8 @@
     const wasOpen = activeMenu?.trigger === trigger;
     closeMenu(); clearNativeAction(); closeEmoji();
     if (wasOpen || !message.isConnected) return;
+    const original = nativeActions("message", message).find(action => nativeMenuTrigger(action.target) && /mais ações|more actions|more options|mais opções/i.test(action.label));
+    if (original) { invokeNative(original, trigger, message); return; }
     const menu = own(element("div", "cv-menu cv-message-menu"));
     menu.setAttribute("role", "menu");
     menu.tabIndex = -1;
@@ -653,7 +733,9 @@
     for (const message of main.querySelectorAll(MESSAGE)) {
       if (message.closest(DIALOG)) continue;
       let trigger = message.querySelector(":scope > .cv-message-menu-button");
-      const available = nativeActions("message", message).length > 0;
+      const actions = nativeActions("message", message);
+      for (const action of actions) if (nativeMenuTrigger(action.target)) rememberMenuTime(message, action.target);
+      const available = actions.length > 0;
       if (available && !trigger) {
         trigger = own(button("rowMenu", t("messageMenu"), () => openMessageMenu(message, trigger), "cv-message-menu-button"));
         trigger.setAttribute("aria-haspopup", "menu");
@@ -941,10 +1023,11 @@
   function updateTime(time, stamp, row = false) {
     time.hidden = !stamp;
     if (!stamp) { time.textContent = ""; time.removeAttribute("datetime"); time.removeAttribute("title"); time.removeAttribute("aria-label"); time.removeAttribute("data-cv-time-source"); return; }
-    const iso = stamp.date.toISOString();
-    const text = row && sidebarDates ? sidebarDates(stamp.date) : timeFormat.format(stamp.date);
-    const description = t("nativeTime").replace("{time}", dateFormat.format(stamp.date));
-    if (time.dateTime !== iso) time.dateTime = iso;
+    const iso = stamp.date?.toISOString();
+    const text = stamp.display || (row && sidebarDates ? sidebarDates(stamp.date) : timeFormat.format(stamp.date));
+    const description = t("nativeTime").replace("{time}", stamp.label || dateFormat.format(stamp.date));
+    if (!iso) time.removeAttribute("datetime");
+    else if (time.dateTime !== iso) time.dateTime = iso;
     if (time.textContent !== text) time.textContent = text;
     if (time.title !== description) time.title = description;
     time.setAttribute("aria-label", description);
@@ -1190,7 +1273,7 @@
       }
       message.append(meta);
     }
-    const stamp = timestamp(message, messageKey(message, role));
+    const stamp = timestamp(message, messageKey(message, role)) || menuTimes.get(messageKey(message, role));
     updateTime(meta.querySelector("time"), stamp);
     meta.hidden = !stamp && role !== "user";
     mark(message, "data-cv-time-known", String(Boolean(stamp)));
@@ -1291,6 +1374,19 @@
     const primary = stop || send;
     for (const previous of form.querySelectorAll("[data-cv-primary-control]")) if (previous !== primary) restoreAttribute(previous, "data-cv-primary-control");
     if (primary) mark(primary, "data-cv-primary-control");
+    for (let node = primary?.parentElement; node && node !== form && !node.matches('[data-composer-footer-responsive], [data-composer-body], [data-composer-surface-variant]'); node = node.parentElement) {
+      mark(node, "data-cv-primary-wrap");
+    }
+    for (const control of [primary, attachment, dictation].filter(Boolean)) {
+      for (let node = control.parentElement; node && node !== form; node = node.parentElement) {
+        if (node.closest(DIALOG)) break;
+        mark(node, "data-cv-composer-fixed");
+      }
+    }
+    for (let node = editor.parentElement; node && node !== form; node = node.parentElement) {
+      if (node.matches('[data-composer-footer-responsive], [data-composer-body], [data-composer-surface-variant]') || node.querySelector('[data-composer-leading-controls], [data-composer-trailing-controls]')) break;
+      mark(node, "data-cv-editor-wrap");
+    }
     const previous = composerStates.get(form);
     if (previous?.editor === editor && previous.trigger.isConnected && previous.panel.isConnected) return;
     if (previous) {
@@ -1718,7 +1814,7 @@
     for (const node of owned) node.remove();
     owned.clear();
     messageActionGroups.clear();
-    if (!preserveActivity) { conversationActivity.clear(); hasLocalUnread = false; }
+    if (!preserveActivity) { conversationActivity.clear(); menuTimes.clear(); hasLocalUnread = false; }
     conversationSearch = null;
     summaryVisible = false;
     main = sidebar = sidebarPanel = header = sidebarTools = searchInput = searchStatus = backdrop = filters = classicRail = null;
@@ -1752,6 +1848,7 @@
     }
     const routeChanged = currentRoute !== location.pathname;
     if (routeChanged) {
+      menuTimes.clear();
       currentRoute = location.pathname; summaryVisible = false;
       clearTimeout(clockRetryTimer); clockRetryTimer = null;
       closeMenu(); closeEmoji(); closeConversationSearch(); clearNativeAction();
@@ -1760,8 +1857,7 @@
     const nextMain = findMain();
     const recognized = hasConversation(nextMain);
     const nextSidebar = findSidebar();
-    const knownShell = chatRoute() && nextMain?.hasAttribute("data-app-shell-main-surface") && Boolean(nextSidebar);
-    if (!recognized && !knownShell && !(chatRoute() && themeLatched)) { deactivate(); return; }
+    if (!recognized && !(chatRoute() && themeLatched)) { deactivate(); return; }
     themeLatched = true;
     // Do not infer activation from a DOM attribute React can remove. Keep
     // the root active through empty/hidden transitions and repair it first.
@@ -1834,7 +1930,7 @@
     const candidate = findMain();
     const nextSidebar = findSidebar();
     if (!themeLatched) {
-      if (hasConversation(candidate) || (chatRoute() && candidate?.hasAttribute("data-app-shell-main-surface") && nextSidebar)) schedule();
+      if (hasConversation(candidate)) schedule();
       return;
     }
     if (candidate !== main || nextSidebar !== sidebar) { schedule(); return; }
@@ -2031,7 +2127,7 @@
   window.addEventListener("pagehide", () => { suspended = true; stopHealthCheck(); observer.disconnect(); observing = false; deactivate(); });
   document.addEventListener("pointerdown", event => {
     const state = nativeAction;
-    if (!state || event.target.closest('[role="menu"], [role="listbox"], [role="dialog"], [data-radix-popper-content-wrapper], [data-dropdown-overlay], [data-popover-content]')) return;
+    if (!state || event.target.closest('[role="menu"], [role="listbox"], [role="dialog"], [data-radix-popper-content-wrapper], [data-dropdown-overlay], [data-popover-content], [data-native-menu-surface], [popover]')) return;
     setTimeout(() => { if (nativeAction === state) clearNativeAction(); }, 0);
   }, true);
   document.addEventListener("click", (event) => {

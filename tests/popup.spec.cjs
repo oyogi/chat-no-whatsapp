@@ -68,7 +68,7 @@ test("Portuguese settings apply immediately and spacing and tab overrides are ab
   await expect(page.locator("#enabled")).toBeEnabled();
   await expect(page.locator("#enabled")).toBeChecked();
   await expect(page.locator("#disguiseTab, #tabTitle, #density")).toHaveCount(0);
-  await expect(page.locator(".tab-note")).toContainText("WhatsApp");
+  await expect(page.locator(".tab-note, .privacy-note, .affiliation-note, .footer-actions")).toHaveCount(0);
   await expect(page.locator("#contactName")).toHaveValue("Assistente");
   await expect(page.locator("#reset")).toHaveText("Restaurar padrão");
 

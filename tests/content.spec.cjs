@@ -2529,3 +2529,98 @@ test('v0.7.3: a single unread badge replaces native unlabelled purple dots witho
   await expect(row.locator('.cv-unread-badge')).toHaveCount(0);
   await expect(page.locator('#native-purple')).not.toHaveAttribute('data-cv-row-unread-native', /.*/);
 });
+
+
+test('v0.7.4: native Radix message and chat menus open via keyboard semantics and expose the actual message time', async ({page}) => {
+  await loadFixture(page, 'classic-chat', {beforeTheme: async page => {
+    await page.evaluate(() => {
+      const message = document.querySelector('[data-message-author-role="assistant"]');
+      message.setAttribute('data-message-id', 'native-menu-test');
+      const bar = message.parentElement.querySelector('.native-actions');
+      const more = document.createElement('button');
+      more.id = 'radix-message-test';
+      more.type = 'button';
+      more.setAttribute('aria-label', 'More actions');
+      more.setAttribute('aria-haspopup', 'menu');
+      more.setAttribute('aria-expanded', 'false');
+      bar.append(more);
+      const chat = document.createElement('button');
+      chat.id = 'radix-chat-test';
+      chat.type = 'button';
+      chat.setAttribute('aria-label', 'Chat actions');
+      chat.setAttribute('aria-haspopup', 'menu');
+      chat.setAttribute('aria-expanded', 'false');
+      document.querySelector('#page-header').append(chat);
+      for (const trigger of [more, chat]) {
+        trigger.addEventListener('keydown', e => {
+          if (e.key !== 'ArrowDown') return;
+          e.preventDefault();
+          trigger.setAttribute('aria-expanded', 'true');
+          const menu = document.createElement('div');
+          menu.setAttribute('role', 'menu');
+          menu.setAttribute('data-state', 'open');
+          menu.setAttribute('aria-labelledby', trigger.id);
+          Object.assign(menu.style, {position:'fixed',top:'90px',left:'400px',zIndex:99999,padding:'12px',background:'transparent'});
+          if (trigger === more) {
+            const time = document.createElement('div');
+            time.textContent = '7 de dezembro de 2026 às 13:05';
+            menu.append(time);
+          }
+          const action = document.createElement('button');
+          action.type = 'button'; action.textContent = 'Original action'; action.setAttribute('role','menuitem');
+          action.addEventListener('click', () => {menu.remove(); trigger.setAttribute('aria-expanded', 'false');});
+          menu.append(action); document.body.append(menu);
+        });
+      }
+    });
+  }});
+  const msg = page.locator('[data-message-id="native-menu-test"]');
+  await msg.hover();
+  await msg.locator('.cv-message-menu-button').click();
+  const original = page.locator('[role="menu"][aria-labelledby="radix-message-test"]');
+  await expect(original).toBeVisible();
+  await expect(page.locator('.cv-message-menu')).toHaveCount(0);
+  await expect(msg.locator('.cv-message-time')).toHaveText('13:05');
+  await expect(msg.locator('.cv-message-time')).toHaveAttribute('data-cv-time-source','native-menu');
+  await expect(msg.locator('.cv-message-time')).not.toHaveAttribute('datetime',/.*/);
+  await original.getByText('Original action').click();
+  await expect(original).toHaveCount(0);
+  await page.locator('[data-cv-menu-scope="chat"] .cv-menu-toggle').click();
+  await page.locator('[data-cv-menu-scope="chat"] button[aria-label="Chat actions"]').click();
+  const chat = page.locator('[role="menu"][aria-labelledby="radix-chat-test"]');
+  await expect(chat).toBeVisible();
+  await chat.getByText('Original action').click();
+  await expect(chat).toHaveCount(0);
+});
+
+test('v0.7.4: only long composer text scrolls; narrow native button wrappers cannot crop Send', async ({page}) => {
+  await loadFixture(page, 'work-thread', {beforeTheme: async page => {
+    await page.evaluate(() => {
+      const editor = document.querySelector('[data-composer-markdown][contenteditable="true"]');
+      const form = editor.closest('form');
+      const send = form.querySelector('button[type="submit"], button[data-testid="send-button"]');
+      const wrapper = document.createElement('div');
+      wrapper.id = 'narrow-native-send-wrapper';
+      Object.assign(wrapper.style, {width:'24px',height:'24px',overflow:'hidden'});
+      send.before(wrapper); wrapper.append(send);
+      Object.assign(form.style, {maxHeight:'60px',overflow:'auto'});
+    });
+  }});
+  const editor = page.locator('[data-cv-editor]');
+  await editor.fill(Array.from({length:35}, (_, i) => 'Long draft line '+i).join('\n'));
+  const measured = await editor.evaluate(node => {
+    const form = node.closest('form');
+    const wrapper = document.getElementById('narrow-native-send-wrapper');
+    const send = wrapper.querySelector('button');
+    return { scrolls: node.scrollHeight > node.clientHeight, editorOverflow:getComputedStyle(node).overflowY,
+      formOverflow:getComputedStyle(form).overflowY, wrapperOverflow:getComputedStyle(wrapper).overflow,
+      wrapperWidth:wrapper.clientWidth, sendWidth:send.clientWidth, sendHeight:send.clientHeight };
+  });
+  expect(measured.scrolls).toBe(true);
+  expect(measured.editorOverflow).toBe('auto');
+  expect(measured.formOverflow).toBe('visible');
+  expect(measured.wrapperOverflow).toBe('visible');
+  expect(measured.wrapperWidth).toBeGreaterThanOrEqual(40);
+  expect(measured.sendWidth).toBe(40);
+  expect(measured.sendHeight).toBe(40);
+});

@@ -1815,3 +1815,73 @@ html[data-cv-active="true"] :where(.cv-icon-button, .cv-filter, .cv-search, .cv-
   html[data-cv-active="true"] :where(.cv-chat-header, .cv-search, .cv-filter, .cv-menu, [data-cv-message], [data-cv-composer]) { border: 1px solid CanvasText !important; }
   html[data-cv-active="true"] :where(.cv-icon-button, .cv-filter, .cv-search):focus-visible { outline: 2px solid Highlight !important; }
 }
+
+/* Keep native popup surfaces independent from the messenger chrome. */
+html[data-cv-active="true"] [data-cv-action-host] :is([data-native-menu-surface], [popover]:popover-open),
+html[data-cv-active="true"] [data-cv-action-host] :is([data-native-menu-surface], [popover]:popover-open) * {
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+html[data-cv-active="true"] :is([data-native-menu-surface]:popover-open, [role="menu"][data-state="open"]):not([data-cv-owned], .cv-menu) {
+  background-color: var(--color-surface-elevated-secondary, var(--main-surface-primary, light-dark(#ffffff, #2f2f2f))) !important;
+  opacity: 1 !important;
+}
+
+/* The composer frame is never a scroll container. Only the native editor can
+   scroll; keep the send/attachment hit areas and ink entirely within it. */
+html[data-cv-active="true"] :is([data-cv-composer-container], [data-cv-composer-chain], [data-cv-composer-dock], [data-cv-composer], [data-cv-composer-fixed], [data-cv-editor-wrap]):not(:is([role="menu"], [role="dialog"], [popover])) {
+  overflow: visible !important;
+  max-height: none !important;
+  mask-image: none !important;
+  clip-path: none !important;
+}
+html[data-cv-active="true"] [data-cv-composer] [data-cv-editor] {
+  max-height: min(180px, 35vh) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cv-border) transparent;
+  min-width: 0 !important;
+  overflow-wrap: anywhere;
+}
+html[data-cv-active="true"] [data-cv-composer] [data-cv-editor-wrap] {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+}
+html[data-cv-active="true"] [data-cv-composer] [data-cv-primary-control] {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 40px !important;
+  padding: 0 !important;
+  aspect-ratio: 1 !important;
+  overflow: visible !important;
+  clip-path: none !important;
+  mask-image: none !important;
+}
+html[data-cv-active="true"] [data-cv-send-control] > :not(.cv-replacement-glyph, .sr-only, [popover]) {
+  display: none !important;
+}
+html[data-cv-active="true"] [data-cv-send-control] > .cv-replacement-glyph {
+  display: grid !important;
+  place-items: center;
+  flex: 0 0 24px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html[data-cv-active="true"] [data-cv-composer] [data-composer-trailing-controls] {
+  width: max-content !important;
+  min-width: max-content !important;
+  max-width: none !important;
+  justify-self: end !important;
+}
+
+html[data-cv-active="true"] [data-cv-composer] [data-cv-primary-wrap] {
+  flex-shrink: 0 !important;
+  width: max-content !important;
+  min-width: 40px !important;
+  max-width: none !important;
+  overflow: visible !important;
+}

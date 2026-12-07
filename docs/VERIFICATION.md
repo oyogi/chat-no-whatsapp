@@ -1,3 +1,12 @@
+# Validação da versão 0.7.4
+
+- Teste local focalizado em Chromium com DOM sintético, sem conexão a uma conta do ChatGPT: menu nativo de mensagem aberto via ArrowDown; horário de texto 13:05 exibido no balão sem data inventada; menu de ações de chat aberto; popover nativo da lateral com fundo opaco.
+- Rascunho com 35 linhas: editor rolável (180 px visíveis e 772 px de conteúdo); formulário sem rolagem, wrapper de envio ampliado de 26 para 40 px, botão de envio medindo 40 × 40 px.
+- Os testes de regressão do CI foram atualizados para os menus nativos e popup compacto. A ativação inicial aguarda o editor ou mensagens reconhecidas, corrigindo a regressão identificada no CI da versão 0.7.3.
+- O HTML real salvo identifica o botão Radix, mas não contém o conteúdo lazy-mounted do menu quando fechado. Horários só aparecem quando o dado original está disponível; a sessão autenticada real não foi validada.
+
+---
+
 # Validação da versão 0.7.3
 
 - Teste local com Chromium e DOM sintético: troca entre superfícies antigas ocultas e novas superfícies, remoção do marcador raiz, remontagem tardia, retorno ao chat anterior, desativação manual e retorno à rota de login.
