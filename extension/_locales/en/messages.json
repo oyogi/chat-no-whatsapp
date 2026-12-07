@@ -1,0 +1,137 @@
+{
+  "extensionName": {
+    "message": "ChatVeil"
+  },
+  "extensionDescription": {
+    "message": "A WhatsApp Web-inspired appearance for ChatGPT. Local settings, no tracking or additional servers."
+  },
+  "actionTitle": {
+    "message": "ChatVeil settings"
+  },
+  "toggleCommand": {
+    "message": "Toggle the ChatVeil theme"
+  },
+  "defaultTabTitle": {
+    "message": "Conversations"
+  },
+  "defaultContactName": {
+    "message": "Assistant"
+  },
+  "popupSubtitle": {
+    "message": "A familiar look for ChatGPT"
+  },
+  "settingsLegend": {
+    "message": "Appearance settings"
+  },
+  "enabledLabel": {
+    "message": "Enable theme"
+  },
+  "enabledHint": {
+    "message": "Applies to your ChatGPT tabs."
+  },
+  "colorSchemeLabel": {
+    "message": "Appearance"
+  },
+  "colorSchemeSystem": {
+    "message": "System"
+  },
+  "colorSchemeLight": {
+    "message": "Light"
+  },
+  "colorSchemeDark": {
+    "message": "Dark"
+  },
+  "densityLabel": {
+    "message": "Spacing"
+  },
+  "densityComfortable": {
+    "message": "Comfortable"
+  },
+  "densityCompact": {
+    "message": "Compact"
+  },
+  "contactNameLabel": {
+    "message": "Contact name"
+  },
+  "disguiseTabLabel": {
+    "message": "Change tab title and icon"
+  },
+  "disguiseTabHint": {
+    "message": "Only the appearance changes. The address stays chatgpt.com."
+  },
+  "tabTitleLabel": {
+    "message": "Tab title"
+  },
+  "nativeControlsLabel": {
+    "message": "Show original controls"
+  },
+  "nativeControlsHint": {
+    "message": "Keep extra ChatGPT controls visible."
+  },
+  "loadingStatus": {
+    "message": "Loading settings…"
+  },
+  "savingStatus": {
+    "message": "Saving…"
+  },
+  "savedStatus": {
+    "message": "Changes saved in this browser."
+  },
+  "localStatus": {
+    "message": "Changes apply automatically."
+  },
+  "loadError": {
+    "message": "Could not load settings."
+  },
+  "saveError": {
+    "message": "Could not save. Please try again."
+  },
+  "retryButton": {
+    "message": "Try again"
+  },
+  "resetButton": {
+    "message": "Reset settings"
+  },
+  "openChatGPT": {
+    "message": "Open ChatGPT"
+  },
+  "privacyNotice": {
+    "message": "Settings stay in this browser. ChatVeil does not collect or transmit your conversations."
+  },
+  "affiliationNotice": {
+    "message": "Independent project. Not affiliated with OpenAI, WhatsApp or Meta."
+  },
+  "sidebarHeading": {
+    "message": "Conversations"
+  },
+  "searchChats": {
+    "message": "Search this list"
+  },
+  "searchHint": {
+    "message": "Filters conversations already loaded in the sidebar."
+  },
+  "noChats": {
+    "message": "No conversations in this list match your search."
+  },
+  "conversationLabel": {
+    "message": "Conversation"
+  },
+  "newChat": {
+    "message": "New conversation"
+  },
+  "toggleSidebar": {
+    "message": "Open conversations"
+  },
+  "closeSidebar": {
+    "message": "Close conversations"
+  },
+  "showNative": {
+    "message": "Show ChatGPT controls"
+  },
+  "hideNative": {
+    "message": "Hide ChatGPT controls"
+  },
+  "restoreChatGPT": {
+    "message": "Restore original interface"
+  }
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <title>ChatVeil</title>
+  <rect width="96" height="96" rx="24" fill="#16845A"/>
+  <path d="M30 23h35a10 10 0 0 1 10 10v20a10 10 0 0 1-10 10H52L41 72V63H30a10 10 0 0 1-10-10V33a10 10 0 0 1 10-10Z" fill="#FFFFFF" opacity=".35"/>
+  <path d="M24 34h34a10 10 0 0 1 10 10v19a10 10 0 0 1-10 10H42L30 82V73h-6a10 10 0 0 1-10-10V44a10 10 0 0 1 10-10Z" fill="#FFFFFF"/>
+  <path d="M28 48h25M28 58h17" stroke="#16845A" stroke-width="5" stroke-linecap="round"/>
+</svg>
