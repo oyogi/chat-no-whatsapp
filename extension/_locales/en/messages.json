@@ -11,9 +11,6 @@
   "toggleCommand": {
     "message": "Toggle the ChatNoWhatsapp theme"
   },
-  "defaultTabTitle": {
-    "message": "Conversations"
-  },
   "defaultContactName": {
     "message": "Assistant"
   },
@@ -41,26 +38,8 @@
   "colorSchemeDark": {
     "message": "Dark"
   },
-  "densityLabel": {
-    "message": "Spacing"
-  },
-  "densityComfortable": {
-    "message": "Comfortable"
-  },
-  "densityCompact": {
-    "message": "Compact"
-  },
   "contactNameLabel": {
     "message": "Contact name"
-  },
-  "disguiseTabLabel": {
-    "message": "Change tab title and icon"
-  },
-  "disguiseTabHint": {
-    "message": "Only the appearance changes. The address stays chatgpt.com."
-  },
-  "tabTitleLabel": {
-    "message": "Tab title"
   },
   "nativeControlsLabel": {
     "message": "Show original controls"
@@ -105,7 +84,7 @@
     "message": "Conversations"
   },
   "searchChats": {
-    "message": "Search this list"
+    "message": "Search or start a new chat"
   },
   "searchHint": {
     "message": "Filters conversations, projects and tasks already loaded in the sidebar."
@@ -163,5 +142,8 @@
   },
   "searchConversations": {
     "message": "Search conversations"
+  },
+  "tabAppearanceHint": {
+    "message": "While the theme is enabled, the tab uses the WhatsApp title and green phone icon. The address stays chatgpt.com."
   }
 }

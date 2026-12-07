@@ -11,9 +11,6 @@
   "toggleCommand": {
     "message": "Ativar ou desativar o tema ChatNoWhatsapp"
   },
-  "defaultTabTitle": {
-    "message": "Conversas"
-  },
   "defaultContactName": {
     "message": "Assistente"
   },
@@ -41,26 +38,8 @@
   "colorSchemeDark": {
     "message": "Escuro"
   },
-  "densityLabel": {
-    "message": "Espaçamento"
-  },
-  "densityComfortable": {
-    "message": "Confortável"
-  },
-  "densityCompact": {
-    "message": "Compacto"
-  },
   "contactNameLabel": {
     "message": "Nome do contato"
-  },
-  "disguiseTabLabel": {
-    "message": "Alterar título e ícone da aba"
-  },
-  "disguiseTabHint": {
-    "message": "Só muda a aparência. O endereço continua chatgpt.com."
-  },
-  "tabTitleLabel": {
-    "message": "Título da aba"
   },
   "nativeControlsLabel": {
     "message": "Mostrar controles originais"
@@ -105,7 +84,7 @@
     "message": "Conversas"
   },
   "searchChats": {
-    "message": "Pesquisar nesta lista"
+    "message": "Pesquisar ou começar uma nova conversa"
   },
   "searchHint": {
     "message": "Filtra conversas, projetos e tarefas já carregados na barra lateral."
@@ -163,5 +142,8 @@
   },
   "searchConversations": {
     "message": "Pesquisar conversas"
+  },
+  "tabAppearanceHint": {
+    "message": "Enquanto o tema está ativo, a aba usa o título WhatsApp e o ícone verde com telefone. O endereço continua chatgpt.com."
   }
 }

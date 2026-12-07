@@ -38,13 +38,6 @@
               <option value="dark" data-i18n="colorSchemeDark">Dark</option>
             </select>
           </label>
-          <label class="field" for="density">
-            <span class="label" data-i18n="densityLabel">Spacing</span>
-            <select id="density" name="density">
-              <option value="comfortable" data-i18n="densityComfortable">Comfortable</option>
-              <option value="compact" data-i18n="densityCompact">Compact</option>
-            </select>
-          </label>
         </div>
 
         <label class="field" for="contactName">
@@ -52,19 +45,7 @@
           <input id="contactName" name="contactName" type="text" maxlength="40" autocomplete="off" spellcheck="false" dir="auto">
         </label>
 
-        <label class="switch-row" for="disguiseTab">
-          <span>
-            <span class="label" data-i18n="disguiseTabLabel">Change tab title and icon</span>
-            <span class="hint" id="tab-hint" data-i18n="disguiseTabHint">Only the appearance changes. The address stays chatgpt.com.</span>
-          </span>
-          <input id="disguiseTab" name="disguiseTab" type="checkbox" role="switch" aria-describedby="tab-hint">
-          <span class="switch" aria-hidden="true"></span>
-        </label>
-
-        <label class="field" for="tabTitle">
-          <span class="label" data-i18n="tabTitleLabel">Tab title</span>
-          <input id="tabTitle" name="tabTitle" type="text" maxlength="64" autocomplete="off" spellcheck="false" dir="auto" disabled>
-        </label>
+        <p class="hint tab-note" data-i18n="tabAppearanceHint">While enabled, the tab uses the WhatsApp title and appearance.</p>
 
         <label class="switch-row native-controls" for="nativeControls">
           <span>

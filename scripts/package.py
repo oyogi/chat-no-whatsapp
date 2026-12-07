@@ -58,10 +58,10 @@ def main():
             if path.is_dir():
                 continue
             relative = path.relative_to(extension)
-            if path.suffix not in {".js", ".css", ".json", ".html", ".svg", ".png"} or any(part.startswith(".") for part in relative.parts):
+            if path.suffix not in {".js", ".css", ".json", ".html", ".svg", ".png", ".webp"} or any(part.startswith(".") for part in relative.parts):
                 raise ValueError(f"Unexpected extension file: {relative}")
             entries.append((path, relative.as_posix()))
-        entries.extend((ROOT / name, name) for name in ("LICENSE", "PRIVACY.md"))
+        entries.extend((ROOT / name, name) for name in ("LICENSE", "PRIVACY.md", "THIRD_PARTY_NOTICES.md"))
         target = DIST / f"chat-no-whatsapp-{version}.zip"
         archive(target, entries)
         xpi = target.with_suffix(".xpi")

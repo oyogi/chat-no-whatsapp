@@ -23,7 +23,6 @@
     node.textContent = message(node.dataset.i18n);
   }
   fields.contactName.placeholder = defaults.contactName;
-  fields.tabTitle.placeholder = defaults.tabTitle;
 
   function setStatus(key, error = false) {
     const value = message(key);
@@ -40,7 +39,6 @@
         control.value = current[key];
       }
     }
-    fields.tabTitle.disabled = !current.disguiseTab;
   }
 
   function pendingValues() {
@@ -84,7 +82,6 @@
     const revision = ++requestRevision;
     for (const [key, value] of Object.entries(patch)) pending.set(key, { value, revision, failed: false });
     current = normalize({ ...storedSettings, ...pendingValues() });
-    fields.tabTitle.disabled = !current.disguiseTab;
     void sendPatch(patch, revision);
   }
 

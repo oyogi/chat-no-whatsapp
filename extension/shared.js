@@ -13,10 +13,7 @@
   const defaults = Object.freeze({
     enabled: true,
     colorScheme: "dark",
-    disguiseTab: false,
-    tabTitle: localized("defaultTabTitle", "Conversas"),
     contactName: localized("defaultContactName", "Assistente"),
-    density: "comfortable",
     nativeControls: false,
   });
 
@@ -32,10 +29,7 @@
       enabled: typeof input.enabled === "boolean" ? input.enabled : defaults.enabled,
       colorScheme: ["system", "light", "dark"].includes(input.colorScheme)
         ? input.colorScheme : defaults.colorScheme,
-      disguiseTab: typeof input.disguiseTab === "boolean" ? input.disguiseTab : defaults.disguiseTab,
-      tabTitle: cleanText(input.tabTitle, defaults.tabTitle, 64),
       contactName: cleanText(input.contactName, defaults.contactName, 40),
-      density: ["comfortable", "compact"].includes(input.density) ? input.density : defaults.density,
       nativeControls: typeof input.nativeControls === "boolean" ? input.nativeControls : defaults.nativeControls,
     };
   };

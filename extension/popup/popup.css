@@ -53,7 +53,8 @@ fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
 .switch-row > input:checked + .switch::before { transform: translateX(13px); }
 .switch-row > input:focus-visible + .switch { outline: 2px solid var(--green); outline-offset: 3px; }
 .switch-row > input:disabled + .switch { opacity: .5; }
-.appearance-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 11px; }
+.appearance-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 12px 0 11px; }
+.tab-note { margin: 12px 0; }
 .field { display: block; min-width: 0; }
 .field > .label { margin-bottom: 5px; font-size: 12px; }
 .field > input, .field > select { width: 100%; height: 33px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--fg); padding: 5px 9px; }
