@@ -240,3 +240,101 @@ test('invalid avatar identity or atlas sizes cannot cause an endless allocation 
   assert.equal(typeof assignments.assign('__proto__'), 'number');
   assert.equal(typeof assignments.assign('constructor'), 'number');
 });
+
+function messageHost(props) {
+  const boundary = { nodeType: 1, parentElement: null };
+  boundary.closest = () => boundary;
+  const parent = { nodeType: 1, parentElement: boundary, closest: () => boundary };
+  const node = { nodeType: 1, parentElement: parent, closest: () => boundary };
+  if (props) node.__reactProps$fixture = props;
+  return { node, parent, boundary };
+}
+
+test('passive message props expose only their exact original identity, role and creation time', () => {
+  const index = load().createTimestampIndex(documentWith([]));
+  const message = { id: 'native-message', author: { role: 'assistant' }, create_time: SENT, update_time: UPDATED };
+  const props = { message };
+  const { node } = messageHost(props);
+  const query = { ids: ['native-message'], role: 'assistant' };
+  assert.equal(iso(index.messageAt(node, query)), SENT);
+  assert.equal(index.messageAt(node, { ids: ['native-message-extra'], role: 'assistant' }), null);
+  assert.equal(index.messageAt(node, { ids: ['native-message'], role: 'user' }), null);
+  assert.equal(index.messageAt(node, { ids: [], role: 'assistant' }), null);
+  assert.equal(index.messageAt(node, {}), null);
+  assert.equal(index.messageAt(null, query), null);
+  message.create_time = CREATED;
+  assert.equal(iso(index.messageAt(node, query)), CREATED, 'A changed native record is read without a stale positive cache');
+  assert.equal(index.message('native-message'), null, 'Passive props are not copied into a session-wide history store');
+  assert.equal(node.__reactProps$fixture, props);
+  assert.equal(props.message, message);
+  delete message.create_time;
+  assert.equal(index.messageAt(node, query), null, 'A response update is not its send time');
+  Object.assign(message, { id: 'internal-message-key', message_id: 'native-message', created_at: SENT });
+  assert.equal(iso(index.messageAt(node, query)), SENT);
+});
+
+test('bounded Fiber props use explicit message roles and stop before a shared turn or React root', () => {
+  const index = load().createTimestampIndex(documentWith([]));
+  const { node, boundary } = messageHost({ children: 'Synthetic visible text' });
+  const outside = { tag: 3, memoizedProps: { message: { id: 'outside-root', author: { role: 'assistant' }, create_time: UPDATED } } };
+  const turn = { tag: 5, stateNode: boundary, memoizedProps: { message: { id: 'outside-turn', author: { role: 'assistant' }, create_time: UPDATED } }, return: outside };
+  const component = { tag: 0, memoizedProps: {
+    acceptedPrompt: { id: 'user-prompt', createdAt: CREATED },
+    assistantResponse: { id: 'assistant-answer', created_at: SENT },
+  }, return: turn };
+  node.__reactFiber$fixture = { tag: 5, stateNode: node, memoizedProps: node.__reactProps$fixture, return: component };
+  assert.equal(iso(index.messageAt(node, { ids: ['user-prompt'], role: 'user' })), CREATED);
+  assert.equal(index.messageAt(node, { ids: ['user-prompt'], role: 'assistant' }), null);
+  assert.equal(iso(index.messageAt(node, { ids: ['user-prompt', 'assistant-answer'], role: 'assistant' })), SENT);
+  for (const id of ['outside-root', 'outside-turn']) assert.equal(index.messageAt(node, { ids: [id], role: 'assistant' }), null);
+  component.memoizedProps.assistantResponse.author = { role: 'user' };
+  assert.equal(index.messageAt(node, { ids: ['assistant-answer'], role: 'assistant' }), null, 'An explicit conflicting author overrides an inferred field role');
+  component.return = outside;
+  assert.equal(index.messageAt(node, { ids: ['outside-root'], role: 'assistant' }), null);
+});
+
+test('passive native metadata never invokes page getters, functions or state stores', () => {
+  const index = load().createTimestampIndex(documentWith([]));
+  let calls = 0;
+  const record = { id: 'guarded-message', author: { role: 'assistant' } };
+  Object.defineProperty(record, 'create_time', { get: () => { calls++; return SENT; } });
+  const props = { message: record, render: () => { calls++; } };
+  Object.defineProperty(props, 'children', { get: () => { calls++; return { message: { ...record, created_at: SENT } }; } });
+  const { node } = messageHost(props);
+  Object.defineProperty(node, 'wrappedJSObject', { get: () => { calls++; return node; } });
+  Object.defineProperty(node, '__reactProps$getter', { get: () => { calls++; return props; } });
+  const fiber = { tag: 0, memoizedProps: props };
+  for (const name of ['return', 'memoizedState', 'updateQueue', 'context', 'dependencies']) {
+    Object.defineProperty(fiber, name, { get: () => { calls++; return { message: record }; } });
+  }
+  node.__reactFiber$fixture = fiber;
+  assert.equal(index.messageAt(node, { ids: ['guarded-message'], role: 'assistant' }), null);
+  assert.equal(calls, 0);
+  const revoked = Proxy.revocable({}, {});
+  revoked.revoke();
+  props.message = revoked.proxy;
+  assert.equal(index.messageAt(node, { ids: ['guarded-message'], role: 'assistant' }), null);
+  props.message = new Proxy({}, { getOwnPropertyDescriptor() { throw new Error('Blocked page descriptor'); } });
+  assert.equal(index.messageAt(node, { ids: ['guarded-message'], role: 'assistant' }), null);
+  assert.equal(calls, 0);
+});
+
+test('passive lookups bound recursion and ignore global or unrelated app records', () => {
+  const index = load().createTimestampIndex(documentWith([]));
+  const record = { id: 'bounded-message', role: 'assistant', create_time: SENT };
+  const props = { authentication: { message: record }, memoizedState: { message: record } };
+  const { node } = messageHost(props);
+  const query = { ids: ['bounded-message'], role: 'assistant' };
+  assert.equal(index.messageAt(node, query), null);
+  props.children = props;
+  assert.equal(index.messageAt(node, query), null);
+  let nested = record;
+  for (let depth = 0; depth < 8; depth++) nested = { props: nested };
+  props.children = nested;
+  assert.equal(index.messageAt(node, query), null);
+  props.messages = Array.from({ length: 500 }, (_, number) => ({ id: `unrelated-${number}`, role: 'assistant', create_time: CREATED }));
+  props.messages[100] = record;
+  assert.equal(index.messageAt(node, query), null);
+  props.messages[0] = record;
+  assert.equal(iso(index.messageAt(node, query)), SENT);
+});

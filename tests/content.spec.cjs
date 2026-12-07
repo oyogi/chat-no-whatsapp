@@ -656,6 +656,12 @@ test('reference icons stay transparent and bottom-aligned in a multiline compose
       form: rect(form), editor: rect(document.querySelector('[data-cv-editor]')),
       controls: controls.map(node => ({...rect(node),background:getComputedStyle(node).backgroundColor,icon:node.querySelector('[data-cv-icon]')?.getAttribute('data-cv-icon'),glyph:rect(node.querySelector('.cv-replacement-glyph > svg') || node.querySelector(':scope > svg'))})),
       railCenters:[...rail.querySelectorAll('button,a')].map(node => {const r=node.getBoundingClientRect();return Math.abs(r.x+r.width/2-rr.x-rr.width/2);}),
+      selectedGlyphCenter: (() => {
+        const selected = rail.querySelector('[data-sidebar-destination="builtin:home"]');
+        const button = selected.getBoundingClientRect();
+        const glyph = selected.querySelector('.cv-replacement-glyph > svg').getBoundingClientRect();
+        return {x:Math.abs(glyph.x+glyph.width/2-button.x-button.width/2),y:Math.abs(glyph.y+glyph.height/2-button.y-button.height/2)};
+      })(),
       trailingBackground:getComputedStyle(form.querySelector('[data-composer-trailing-controls]')).backgroundColor,
     };
   });
@@ -673,8 +679,195 @@ test('reference icons stay transparent and bottom-aligned in a multiline compose
   }
   expect(geometry.trailingBackground).toBe('rgba(0, 0, 0, 0)');
   expect(geometry.railCenters.every(delta => delta <= 1)).toBe(true);
+  expect(geometry.selectedGlyphCenter.x, 'Center the visible glyph, not only its button').toBeLessThanOrEqual(1);
+  expect(geometry.selectedGlyphCenter.y).toBeLessThanOrEqual(1);
   await expectNoHorizontalPageOverflow(page);
   await page.screenshot({ path: testInfo.outputPath('multiline-composer-dark.png'), fullPage: true });
+});
+
+test('v0.6: reference wordmark, search surface and filter weight retain their measured geometry', async ({ page }) => {
+  await loadFixture(page, 'work-thread', { settings: { colorScheme: 'dark' } });
+  const wordmark = page.locator('.cv-sidebar-heading svg.cv-wordmark');
+  await expect(wordmark).toBeVisible();
+  await expect(wordmark).toHaveAttribute('viewBox', '0 0 104 28');
+  await expect(wordmark.locator('path')).toHaveCount(1);
+  const bounds = await wordmark.boundingBox();
+  expect(bounds.width).toBeCloseTo(104, 1);
+  expect(bounds.height).toBeCloseTo(28, 1);
+  await expect(page.locator('.cv-sidebar-heading').getByRole('heading', { name: 'WhatsApp', exact: true })).toHaveCount(1);
+  await expect(page.locator('.cv-search')).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.1)');
+  const weights = await page.locator('.cv-filter').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).fontWeight));
+  expect(weights.length).toBeGreaterThan(1);
+  expect(weights.every(weight => weight === '600')).toBe(true);
+  await preferences(page, { colorScheme: 'light' });
+  await expect(page.locator('.cv-search')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.05)');
+});
+
+test('v0.6: native processing drives typing while scheduled clocks stay below original times and clear of row actions', async ({ page }) => {
+  await loadFixture(page, 'work-thread', { beforeTheme: async page => page.evaluate(() => {
+    const alpha = document.querySelector('[data-sidebar-archive-chatgpt-id="fixture-alpha"]');
+    const progressShell = document.createElement('span');
+    progressShell.id = 'native-processing-shell';
+    const progress = document.createElement('span');
+    progress.id = 'native-processing'; progress.setAttribute('role', 'status'); progress.setAttribute('aria-label', 'Processando');
+    progress.style.cssText = 'display:inline-flex;width:20px;height:20px';
+    const spinner = document.createElement('span'); spinner.setAttribute('data-loading-indicator', ''); spinner.textContent = '◌';
+    progress.append(spinner); progressShell.append(progress); alpha.append(progressShell);
+    const beta = document.querySelector('[data-sidebar-archive-chatgpt-id="fixture-beta"]');
+    beta.setAttribute('data-updated-at', '2026-12-06T18:30:00.000Z');
+    const scheduleShell = document.createElement('div');
+    scheduleShell.id = 'native-schedule-shell'; scheduleShell.style.cssText = 'position:absolute;right:0;top:0';
+    const link = document.createElement('a'); link.href = '/c/fixture-beta'; link.tabIndex = -1; link.setAttribute('aria-hidden', 'true');
+    const clock = document.createElement('span'); clock.id = 'native-schedule'; clock.setAttribute('role', 'img'); clock.setAttribute('aria-label', 'Tarefa agendada na nuvem');
+    clock.style.cssText = 'display:inline-flex;width:16px;height:16px';
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 24 24');
+    const circle = document.createElementNS(svg.namespaceURI, 'circle');
+    for (const [name, value] of Object.entries({cx:'12',cy:'12',r:'8',fill:'none',stroke:'currentColor'})) circle.setAttribute(name, value);
+    svg.append(circle); clock.append(svg); link.append(clock); scheduleShell.append(link); beta.append(scheduleShell);
+    window.fixture.processing = {progress, progressShell, clock, scheduleShell};
+  }) });
+  const alpha = page.locator('[data-sidebar-archive-chatgpt-id="fixture-alpha"]');
+  const beta = page.locator('[data-sidebar-archive-chatgpt-id="fixture-beta"]');
+  const typing = alpha.locator('span.cv-typing');
+  const headerTyping = page.locator('.cv-contact > span.cv-typing');
+  await expect(typing).toBeVisible();
+  await expect(typing.locator('.cv-typing-label')).toHaveText('typing…');
+  await expect(typing.locator('.cv-typing-dots > i')).toHaveCount(3);
+  await expect(headerTyping).toBeVisible();
+  await expect(headerTyping.locator('.cv-typing-dots > i')).toHaveCount(3);
+  await expect(page.locator('#native-processing')).toBeHidden();
+  await expect(beta.locator('.cv-typing')).toHaveCount(0);
+  await beta.hover();
+  const clockGeometry = await beta.evaluate(row => {
+    const rect = node => { const r = node.getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}; };
+    return {clock:rect(row.querySelector('#native-schedule')),time:rect(row.querySelector('.cv-row-time')),menu:rect(row.querySelector('[data-cv-row-menu-control]'))};
+  });
+  expect(clockGeometry.time.bottom).toBeLessThanOrEqual(clockGeometry.clock.top + 1);
+  expect(clockGeometry.clock.right).toBeLessThanOrEqual(clockGeometry.menu.left - 2);
+  await expect(beta.locator('.cv-row-time')).toHaveAttribute('datetime', '2026-12-06T18:30:00.000Z');
+
+  // Switching native selection must not make an unrelated running row type in the header.
+  await page.evaluate(() => {
+    document.querySelector('a[href="/c/fixture-alpha"]').removeAttribute('aria-current');
+    document.querySelector('[data-sidebar-archive-chatgpt-id="fixture-beta"] [data-thread-title-trigger] a').setAttribute('aria-current', 'page');
+    history.replaceState({}, '', '/c/fixture-beta'); window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(headerTyping).toHaveCount(0);
+  await expect(typing).toBeVisible();
+  await page.evaluate(() => window.fixture.processing.progress.remove());
+  await expect(typing).toHaveCount(0);
+  await expect(alpha).not.toHaveAttribute('data-cv-row-typing', /.*/);
+  await page.evaluate(() => window.fixture.processing.progressShell.append(window.fixture.processing.progress));
+  await expect(typing).toBeVisible();
+  await expect(headerTyping).toHaveCount(0);
+  await page.evaluate(() => {
+    document.querySelector('[data-sidebar-archive-chatgpt-id="fixture-beta"] [data-thread-title-trigger] a').removeAttribute('aria-current');
+    document.querySelector('a[href="/c/fixture-alpha"]').setAttribute('aria-current', 'page');
+    history.replaceState({}, '', '/c/fixture-alpha'); window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(headerTyping).toBeVisible();
+  await preferences(page, { enabled: false });
+  await expect(page.locator('.cv-typing')).toHaveCount(0);
+  await expect(page.locator('#native-processing')).toBeVisible();
+  await expect(page.locator('#native-schedule')).toBeVisible();
+  expect(await page.evaluate(() => window.fixture.processing.progress === document.getElementById('native-processing') && window.fixture.processing.clock === document.getElementById('native-schedule'))).toBe(true);
+  const changed = await page.evaluate(() => window.__nativeNodes.filter(({node}) => node.id.startsWith('native-process') || node.id.startsWith('native-schedule')).flatMap(({node,attributes}) => {
+    const actual = [...node.attributes].map(a => [a.name, a.value]).sort();
+    return JSON.stringify(actual) === JSON.stringify(attributes) ? [] : [{id:node.id,before:attributes,after:actual}];
+  }));
+  expect(changed, 'Original progress and schedule nodes retain their attributes').toEqual([]);
+});
+
+test('v0.6: project avatars have two overlapping layers and keep the original project click handler', async ({ page }) => {
+  await loadFixture(page, 'work-thread', { beforeTheme: async page => page.evaluate(() => {
+    const project = document.querySelector('[data-app-action-sidebar-project-row]');
+    window.fixture.project = project; window.fixture.projectClicks = 0;
+    project.addEventListener('click', event => { if (!event.target.closest('button')) window.fixture.projectClicks += 1; });
+  }) });
+  const project = page.locator('[data-app-action-sidebar-project-row]');
+  const avatar = project.locator(':scope > .cv-row-avatar.cv-project-avatar');
+  await expect(avatar).toBeVisible();
+  await expect(avatar.locator(':scope > .cv-photo')).toHaveCount(1);
+  await expect(avatar.locator(':scope > .cv-project-badge [data-cv-icon="group"]')).toBeVisible();
+  const geometry = await avatar.evaluate(node => {
+    const photo = node.querySelector('.cv-photo').getBoundingClientRect();
+    const badge = node.querySelector('.cv-project-badge').getBoundingClientRect();
+    return {offsetX:badge.x-photo.x,offsetY:badge.y-photo.y,overlapX:Math.min(photo.right,badge.right)-Math.max(photo.left,badge.left),overlapY:Math.min(photo.bottom,badge.bottom)-Math.max(photo.top,badge.top)};
+  });
+  expect(geometry.offsetX).toBeGreaterThan(0); expect(geometry.offsetY).toBeGreaterThan(0);
+  expect(geometry.overlapX).toBeGreaterThan(0); expect(geometry.overlapY).toBeGreaterThan(0);
+  await project.locator('[data-marquee-content]').click();
+  expect(await page.evaluate(() => window.fixture.projectClicks)).toBe(1);
+  await preferences(page, { enabled: false });
+  await expect(project.locator('.cv-row-avatar, .cv-project-badge')).toHaveCount(0);
+  expect(await page.evaluate(() => window.fixture.project === document.querySelector('[data-app-action-sidebar-project-row]'))).toBe(true);
+  await project.locator('[data-marquee-content]').click();
+  expect(await page.evaluate(() => window.fixture.projectClicks)).toBe(2);
+});
+
+test('v0.6: menu proxies preserve native icon geometry and project actions without a generic chat fallback', async ({ page }) => {
+  await loadFixture(page, 'classic-chat', { beforeTheme: async page => page.evaluate(() => {
+    const sidebar = document.querySelector('.native-sidebar-actions');
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const add = (label, attributes = {}) => {
+      const button = document.createElement('button'); button.type = 'button'; button.setAttribute('aria-label', label);
+      for (const [key,value] of Object.entries(attributes)) button.setAttribute(key,value);
+      sidebar.append(button); return button;
+    };
+    const create = add('Create workspace', {'data-app-action-sidebar-project-create':''});
+    const svg = document.createElementNS(svgNS, 'svg'); svg.setAttribute('viewBox', '0 0 32 32'); svg.setAttribute('class', 'native-project-vector');
+    const path = document.createElementNS(svgNS, 'path'); path.setAttribute('d', 'M4 7h10l3 4h11v15H4Z'); path.setAttribute('fill-rule', 'evenodd');
+    svg.append(path); create.append(svg);
+    const projectOptions = add('Opções da barra lateral do projeto');
+    const dots = document.createElementNS(svgNS, 'svg'); dots.setAttribute('viewBox', '0 0 24 24');
+    for (const cy of [5,12,19]) { const dot = document.createElementNS(svgNS, 'circle'); dot.setAttribute('cx','12'); dot.setAttribute('cy',String(cy)); dot.setAttribute('r','1'); dots.append(dot); }
+    projectOptions.append(dots);
+    const fallbackProject = add('New project');
+    add('Chat sidebar options');
+    const unknown = document.createElement('button'); unknown.type = 'button'; unknown.setAttribute('aria-label','Custom native action'); document.getElementById('page-header').append(unknown);
+    window.fixture.projectActions = {create,projectOptions,fallbackProject,created:0,options:0};
+    create.addEventListener('click', () => { window.fixture.projectActions.created += 1; });
+    projectOptions.addEventListener('click', () => {
+      window.fixture.projectActions.options += 1; projectOptions.setAttribute('aria-expanded','true');
+      const menu = document.createElement('div'); menu.id='native-project-popup'; menu.setAttribute('role','menu'); menu.style.cssText='position:fixed;right:20px;top:150px;z-index:5000;background:rgb(17,45,99);padding:12px';
+      const close = document.createElement('button'); close.type='button'; close.textContent='Native project choice'; close.setAttribute('role','menuitem');
+      close.addEventListener('click',()=>{ projectOptions.setAttribute('aria-expanded','false'); menu.remove(); });
+      menu.append(close); document.body.append(menu); close.focus();
+    });
+  }) });
+  const app = page.locator('.cv-sidebar-tools');
+  await app.locator('.cv-menu-toggle').click();
+  const nativeCreate = app.getByRole('menuitem', {name:'Create workspace',exact:true});
+  const copied = nativeCreate.locator('svg[data-cv-native-action-icon]');
+  await expect(copied).toBeVisible();
+  await expect(copied).toHaveAttribute('viewBox','0 0 32 32');
+  await expect(copied.locator('path')).toHaveAttribute('d','M4 7h10l3 4h11v15H4Z');
+  await expect(copied.locator('path')).toHaveAttribute('fill-rule','evenodd');
+  await expect(copied).not.toHaveAttribute('class',/.*/);
+  const options = app.getByRole('menuitem',{name:'Opções da barra lateral do projeto',exact:true});
+  await expect(options.locator('svg[data-cv-native-action-icon] circle')).toHaveCount(3);
+  const fallbackProject = app.getByRole('menuitem',{name:'New project',exact:true});
+  await expect(fallbackProject.locator('svg')).toBeVisible();
+  await expect(fallbackProject.locator('[data-cv-icon="chat"]')).toHaveCount(0);
+  await expect(fallbackProject.locator('path')).toHaveAttribute('d',/M12 12v5/);
+  await expect(app.getByRole('menuitem',{name:'Chat sidebar options',exact:true}).locator('[data-cv-icon="more"]')).toBeVisible();
+  await nativeCreate.click();
+  expect(await page.evaluate(()=>window.fixture.projectActions.created)).toBe(1);
+  await app.locator('.cv-menu-toggle').click();
+  await options.click();
+  await expect(page.locator('#native-project-popup')).toBeVisible();
+  await expect(page.locator('#native-project-popup')).toHaveCSS('background-color','rgb(17, 45, 99)');
+  expect(await page.evaluate(()=>window.fixture.projectActions.options)).toBe(1);
+  await page.getByRole('menuitem',{name:'Native project choice',exact:true}).click();
+  await expect(page.locator('#native-project-popup')).toHaveCount(0);
+  await page.locator('.cv-chat-header .cv-menu-toggle').click();
+  const chat = page.locator('.cv-chat-header [role="menu"]');
+  await expect(chat.getByRole('menuitem',{name:'Share chat',exact:true}).locator('path')).toHaveAttribute('d',/M12 16V3/);
+  await expect(chat.getByRole('menuitem',{name:'Custom native action',exact:true}).locator('svg')).toHaveCount(0);
+  await expect(chat.locator('.cv-native-action [data-cv-icon="chat"]')).toHaveCount(0);
+  await preferences(page,{enabled:false});
+  expect(await page.evaluate(()=>window.fixture.projectActions.create === document.querySelector('[data-app-action-sidebar-project-create]'))).toBe(true);
+  await expect(page.locator('.native-project-vector > path')).toHaveAttribute('d','M4 7h10l3 4h11v15H4Z');
 });
 
 test('native dialog editors remain untouched while the main conversation stays themed', async ({ page }) => {

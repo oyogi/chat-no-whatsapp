@@ -298,6 +298,34 @@ try:
     passed("embedded original timestamps match exact conversation and message identities")
 
     evaluate("""
+      const a=document.querySelector('[data-chatgpt-search-unit-key="fixture-assistant-1"][data-chatgpt-assistant-response]');
+      a.__reactProps$synthetic={message:{id:'fixture-assistant-1',author:{role:'assistant'},create_time:'2026-12-06T18:05:00.000Z'}};
+      a.querySelector('p').firstChild.appendData(' Synthetic stream update.');
+      const u=document.querySelector('[data-accepted-prompt-id="fixture-prompt-2"] [data-user-message-bubble]');
+      u.__reactFiber$synthetic={tag:5,stateNode:u,memoizedProps:{children:'Synthetic'},return:{tag:0,memoizedProps:{acceptedPrompt:{id:'fixture-prompt-2',createdAt:'2026-12-06T18:06:00.000Z'}},return:{tag:5,stateNode:u.closest('[data-virtualized-turn]'),memoizedProps:{}}}};
+      document.createTreeWalker(u,NodeFilter.SHOW_TEXT).nextNode().appendData(' Synthetic update.');
+    """)
+    wait.until(lambda _driver: evaluate("return document.querySelector('[data-chatgpt-search-unit-key=fixture-assistant-1] .cv-message-time')?.dateTime") == "2026-12-06T18:05:00.000Z")
+    wait.until(lambda _driver: evaluate("return document.querySelector('[data-accepted-prompt-id=fixture-prompt-2] .cv-message-time')?.dateTime") == "2026-12-06T18:06:00.000Z")
+    passed("isolated extension reads exact original message times from page-owned React props and scoped Fiber data")
+
+    evaluate("""
+      const row=document.querySelector('[data-sidebar-archive-chatgpt-id=fixture-alpha]');
+      const status=document.createElement('span');status.id='fixture-processing';status.setAttribute('role','status');status.setAttribute('aria-label','Processando');
+      row.append(status);
+    """)
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('[data-sidebar-archive-chatgpt-id=fixture-alpha] .cv-typing-dots > i').length") == 3)
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('.cv-contact .cv-typing').length") == 1)
+    assert not driver.find_element(By.ID, 'fixture-processing').is_displayed()
+    evaluate("document.getElementById('fixture-processing').remove()")
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('.cv-typing').length") == 0)
+    assert evaluate("return document.querySelectorAll('.cv-project-avatar > .cv-photo').length") >= 1
+    assert evaluate("return document.querySelectorAll('.cv-project-avatar > .cv-project-badge [data-cv-icon=group]').length") >= 1
+    wordmark = evaluate("const r=document.querySelector('.cv-wordmark').getBoundingClientRect();return {width:r.width,height:r.height}")
+    assert abs(wordmark['width'] - 104) <= 1 and abs(wordmark['height'] - 28) <= 1
+    passed("native processing state drives typing indicators and project layers preserve the reference wordmark geometry")
+
+    evaluate("""
       const button=document.querySelector('[data-composer-navigation-target=reasoning]');
       window.fixture.nativeModelClicks=0;
       button.addEventListener('click',()=>{window.fixture.nativeModelClicks++;const r=button.getBoundingClientRect();window.fixture.modelAnchor={x:r.x,y:r.y,width:r.width,height:r.height};});
