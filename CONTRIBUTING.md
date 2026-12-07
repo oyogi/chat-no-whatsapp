@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping maintain ChatNoWhatsapp. The [GitHub repository](https://github.com/oyogi/chat-no-whatsapp) is private, so contributors need access. Public support must be configured separately before a public AMO release.
+Thanks for helping maintain ChatNoWhatsapp. The source is available in the public [GitHub repository](https://github.com/oyogi/chat-no-whatsapp). Public support must be configured separately before a public AMO release.
 
 ## Development workflow
 

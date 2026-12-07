@@ -2,7 +2,7 @@
 
 A Firefox extension that gives **chatgpt.com** the appearance of WhatsApp Web while keeping ChatGPT's conversations, editor and native actions.
 
-[Português](../README.md) · [Private repository](https://github.com/oyogi/chat-no-whatsapp)
+[Português](../README.md) · [Repository](https://github.com/oyogi/chat-no-whatsapp)
 
 **0.5.0 · Firefox Desktop 140+ · packages remain unsigned**
 

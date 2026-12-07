@@ -4,7 +4,7 @@ Notable changes are recorded here. Versions follow [Semantic Versioning](https:/
 
 ## 0.5.0 — 2026-12-06
 
-Private development release; packages remain unsigned and no AMO submission is claimed.
+Development release with public source; packages remain unsigned and no AMO submission is claimed.
 
 ### Changed
 

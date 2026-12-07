@@ -26,6 +26,6 @@ Only those selected vector attributes are included. The reference documents, ven
 
 The generated two-bubble extension icon and the generated decorative avatar atlas are original project artwork. The avatar portraits are fictional; they are not extracted contact photos.
 
-Before public distribution, review the applicable asset permissions, brand requirements and Mozilla add-on policies. The private development package and its local validation are not evidence of authorization to redistribute third-party assets or of acceptance by the Mozilla Add-ons store.
+Before public distribution, review the applicable asset permissions, brand requirements and Mozilla add-on policies. This development package and its local validation are not evidence of authorization to redistribute third-party assets or of acceptance by the Mozilla Add-ons store.
 
 The extension's original source code and independently created extension-toolbar icon are covered by the MIT license. Saved platform HTML/CSS/JavaScript bundles, account data, personal photos and private conversations are not distributed with the project.

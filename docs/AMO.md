@@ -1,6 +1,6 @@
 # Publicação no Firefox Add-ons
 
-Este documento prepara uma possível submissão do **ChatNoWhatsapp 0.5.0**. A versão atual é de desenvolvimento privado: a distribuição pública depende de resolver os direitos sobre ativos e marca, além dos testes de aceitação. Não houve submissão, assinatura ou aprovação da Mozilla, e os testes com fixtures não comprovam uso em uma conta real do ChatGPT.
+Este documento prepara uma possível submissão do **ChatNoWhatsapp 0.5.0**. A versão atual é de desenvolvimento, com código público no GitHub: a publicação na AMO depende de resolver os direitos sobre ativos e marca, além dos testes de aceitação. Não houve submissão, assinatura ou aprovação da Mozilla, e os testes com fixtures não comprovam uso em uma conta real do ChatGPT.
 
 ## Antes de distribuir publicamente
 
@@ -35,7 +35,7 @@ O identificador Gecko passa a ser `chat-no-whatsapp@oyogi`. Ele é diferente do 
 
 ## Rascunho de listagem
 
-Revisar estes textos depois de resolver nome e ativos. Eles descrevem a versão privada atual e não são uma listagem publicada.
+Revisar estes textos depois de resolver nome e ativos. Eles descrevem a versão atual de desenvolvimento e não são uma listagem publicada.
 
 ### Português
 
@@ -92,7 +92,7 @@ ChatNoWhatsapp is independent and is not affiliated with, sponsored by or endors
 ### Campos a completar no Developer Hub
 
 - **Licença:** MIT para o código próprio, com exclusões de ativos de terceiros documentadas. Não declarar que todo o pacote é MIT nem usar uma declaração de licença para substituir a autorização dos titulares.
-- **Privacidade:** usar o conteúdo de [PRIVACY.md](../PRIVACY.md). Se informar uma URL, ela deve ser pública e acessível sem acesso ao repositório privado.
+- **Privacidade:** usar o conteúdo de [PRIVACY.md](../PRIVACY.md). Se informar uma URL, ela deve ser pública e acessível sem autenticação.
 - **Suporte:** configurar um canal público de suporte e um canal privado para vulnerabilidades. Não usar uma página de issues privada como único suporte para o público.
 - **Capturas:** usar apenas conteúdo fictício; mostrar tema claro/escuro e controles reais. Não apresentar imagens como testes de produção se vierem de fixtures.
 - **Categorias e público:** selecionar no formulário atual conforme as opções disponíveis. Não anunciar compatibilidade Android.
@@ -190,7 +190,7 @@ Marque somente itens verificados na versão que será enviada.
 
 O comando `web-ext sign` também existe, mas não faz parte dos scripts automáticos deste projeto. Uma submissão inicial precisa ter o canal e os metadados definidos conscientemente; credenciais da AMO devem ficar fora do repositório. Este projeto não publica ao executar testes, build ou CI.
 
-Manter o repositório privado não impede submeter a extensão. Quando solicitado, o código-fonte deve ser fornecido diretamente à Mozilla. Para uma publicação pública, distribua somente o pacote assinado ou a página oficial da AMO; o ZIP local é para desenvolvimento/submissão.
+O código-fonte está disponível no repositório público. Quando solicitado, forneça também a versão correspondente diretamente à Mozilla. Para uma publicação pública, distribua somente o pacote assinado ou a página oficial da AMO; o ZIP local é para desenvolvimento/submissão.
 
 ## Referências oficiais
 

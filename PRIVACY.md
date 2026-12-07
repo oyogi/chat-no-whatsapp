@@ -32,7 +32,7 @@ Você pode desativar o tema pelo popup ou pelo atalho e remover a extensão em `
 
 ### Mudanças e contato
 
-Mudanças materiais nesta política acompanharão uma versão identificada da extensão. Se houver mudança no tratamento de dados, as declarações e permissões serão atualizadas antes da distribuição. Para dúvidas, utilize o canal de suporte informado na listagem da extensão, quando publicada. Enquanto o repositório for privado, o contato é pelo canal privado já utilizado com o mantenedor [oyogi](https://github.com/oyogi); não publique mensagens pessoais ou credenciais em relatos.
+Mudanças materiais nesta política acompanharão uma versão identificada da extensão. Se houver mudança no tratamento de dados, as declarações e permissões serão atualizadas antes da distribuição. Para dúvidas, consulte o [repositório do projeto](https://github.com/oyogi/chat-no-whatsapp) e o canal de suporte informado na listagem da extensão, quando publicada. Não publique mensagens pessoais ou credenciais em relatos; questões de segurança devem seguir a [política de segurança](https://github.com/oyogi/chat-no-whatsapp/blob/main/SECURITY.md).
 
 ## English
 
@@ -64,4 +64,4 @@ You can disable the theme through the popup or shortcut and remove the extension
 
 ### Changes and contact
 
-Material changes to this policy will accompany an identified extension release. Any change in data handling will be reflected in its disclosures and permissions before distribution. Use the support channel shown in the extension listing once published. While the repository is private, contact maintainer [oyogi](https://github.com/oyogi) through your existing private channel; do not publish personal messages or credentials in reports.
+Material changes to this policy will accompany an identified extension release. Any change in data handling will be reflected in its disclosures and permissions before distribution. For questions, consult the [project repository](https://github.com/oyogi/chat-no-whatsapp) and the support channel shown in the extension listing once published. Do not publish personal messages or credentials in reports; follow the [security policy](https://github.com/oyogi/chat-no-whatsapp/blob/main/SECURITY.md) for security concerns.

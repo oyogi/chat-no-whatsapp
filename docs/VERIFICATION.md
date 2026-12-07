@@ -69,11 +69,11 @@ Enquanto o tema está ativo em uma página reconhecida, a aba usa **WhatsApp** e
 ## Pacote e mudança de identidade
 
 - Arquivo: `chat-no-whatsapp-0.5.0.xpi`, não assinado.
-- Tamanho: **3318464 bytes**.
+- Tamanho: **3318509 bytes**.
 - Conteúdo: **23 arquivos**.
-- SHA256: `adbd7e64146c247d10e45da0e6e665f3922bb1993849226e738e889d1ca69309`.
+- SHA256: `5e9378b0b1d21612895c7c9bca6d7b0266353128643855fee5208ae0ba701043`.
 - Identificador Gecko da versão 0.5.0: **`chat-no-whatsapp@oyogi`**.
-- Repositório privado: [oyogi/chat-no-whatsapp](https://github.com/oyogi/chat-no-whatsapp).
+- Repositório público: [oyogi/chat-no-whatsapp](https://github.com/oyogi/chat-no-whatsapp).
 
 O relatório nativo registra `manifest_modified: false`; o manifesto do XPI não foi alterado para teste. As 23 entradas foram comparadas byte a byte com as fontes atuais, e o hash do relatório Firefox corresponde ao pacote acima. As 22 verificações incluem instalação, popup, APIs reais, preferências, restauração, envio, Work inicial/atual, atividade, avatares, horários originais/ausentes, emoji, geometria, menus nativos e busca na conversa.
 
@@ -91,7 +91,7 @@ Os registros de diagnóstico abaixo não são versionados. Capturas do HTML real
 | Replay principal | `test-results/v5-css-actual/geometry.json` e `metrics.json`. |
 | Replay de 390 px | `test-results/v5-css-actual-390/geometry.json` e `metrics.json`. |
 | Rodada final Chromium: 44 casos | `test-results/chromium-v050-verified/`. |
-| XPI em Firefox: 22 verificações | `test-results/firefox-v050/report.json`. |
+| XPI em Firefox: 22 verificações | `test-results/firefox-v050-public/report.json`. |
 
 ```bash
 npm ci
@@ -110,4 +110,4 @@ O replay confirma o layout do snapshot fornecido. Ele não executa React, callba
 
 A aceitação em uma sessão destinada a testes permanece pendente, especialmente para histórico longo com montagem e desmontagem de turnos, atividade até a resposta final, seletores de modelo, menus nativos por proxy, busca durante streaming, anexos, áudio, ditado e outros estados dependentes da conta. O Firefox nativo do harness usa respostas sintéticas e não uma conta autenticada. As capturas públicas devem conter apenas dados fictícios.
 
-A assinatura da Mozilla, instalação permanente, aceitação da AMO e definição dos canais públicos de suporte e privacidade ainda não foram realizadas. Os direitos dos ativos de terceiros também precisam ser resolvidos antes de distribuir publicamente a extensão; consulte [AMO.md](AMO.md). O repositório privado e os gates técnicos não substituem esses requisitos.
+A assinatura da Mozilla, instalação permanente, aceitação da AMO e definição dos canais públicos de suporte e privacidade ainda não foram realizadas. Os direitos dos ativos de terceiros também precisam ser resolvidos antes de distribuir publicamente a extensão; consulte [AMO.md](AMO.md). A disponibilidade do código-fonte e os gates técnicos não substituem esses requisitos.

@@ -2,13 +2,13 @@
 
 ## Supported versions
 
-Security fixes target the current **0.5.x** development line. Version **0.5.0** is a private development release; Mozilla signing and public distribution remain separate steps. Users should also keep Firefox up to date.
+Security fixes target the current **0.5.x** development line. Version **0.5.0** is an unsigned development release; Mozilla signing and AMO publication remain separate steps. Users should also keep Firefox up to date.
 
 ## Report a vulnerability
 
 Do not publish passwords, session cookies, access tokens, private conversations or a working exploit against another person's account in an issue or screenshot.
 
-While this repository is private, report security concerns to the maintainer through your existing private communication channel. If GitHub private vulnerability reporting is enabled for this repository, use its **Security → Report a vulnerability** action. A public release must provide an accessible private reporting channel before users are directed to it; no public security email is configured in this source tree.
+If GitHub private vulnerability reporting is enabled for this repository, use its **Security → Report a vulnerability** action. Otherwise, contact the maintainer through an existing private communication channel. A public release must provide an accessible private reporting channel before users are directed to it; no public security email is configured in this source tree.
 
 Include:
 
