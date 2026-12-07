@@ -9,9 +9,11 @@
   const retryButton = document.getElementById("retry");
   const fields = Object.fromEntries(Object.keys(defaults).map((key) => [key, document.getElementById(key)]));
   let current = { ...defaults };
-  let pending = {};
-  let inFlight = {};
-  let writing = false;
+  let storedSettings = { ...defaults };
+  const pending = new Map();
+  let requestRevision = 0;
+  let storageRevision = 0;
+  let activeRequests = 0;
   let initialized = false;
 
   const message = (key) => browser.i18n.getMessage(key) || key;
@@ -41,45 +43,58 @@
     fields.tabTitle.disabled = !current.disguiseTab;
   }
 
-  // Serialize writes, coalescing changes received while a write is underway.
-  // Starting immediately avoids losing a trailing timer when the popup closes.
-  async function savePending() {
-    if (writing || !initialized || Object.keys(pending).length === 0) return;
-    writing = true;
-    setStatus("savingStatus");
+  function pendingValues() {
+    return Object.fromEntries([...pending].map(([key, entry]) => [key, entry.value]));
+  }
+
+  function refreshCurrent() {
+    current = normalize({ ...storedSettings, ...pendingValues() });
+    render();
+  }
+
+  function saveStatus() {
+    if ([...pending.values()].some((entry) => entry.failed)) setStatus("saveError", true);
+    else setStatus(activeRequests ? "savingStatus" : "savedStatus");
+  }
+
+  async function sendPatch(patch, revision) {
+    const observedStorageRevision = storageRevision;
+    activeRequests += 1;
+    saveStatus();
     try {
-      while (Object.keys(pending).length > 0) {
-        inFlight = pending;
-        pending = {};
-        const stored = await browser.storage.local.get(storageKey);
-        const merged = normalize({ ...normalize(stored[storageKey]), ...inFlight });
-        await browser.storage.local.set({ [storageKey]: merged });
-        current = normalize({ ...merged, ...pending });
-        inFlight = {};
-      }
-      render();
-      setStatus("savedStatus");
+      // Send immediately; the background serializes storage work even if this
+      // popup closes before the response arrives. Do not queue locally first.
+      const response = await browser.runtime.sendMessage({ type: "chatveil:update-settings", patch });
+      if (!response?.ok || !response.settings) throw new Error("Settings were not saved");
+      if (storageRevision === observedStorageRevision) storedSettings = normalize(response.settings);
+      for (const key of Object.keys(patch)) if (pending.get(key)?.revision === revision) pending.delete(key);
     } catch {
-      pending = { ...inFlight, ...pending };
-      inFlight = {};
-      setStatus("saveError", true);
+      for (const key of Object.keys(patch)) {
+        const entry = pending.get(key);
+        if (entry?.revision === revision) entry.failed = true;
+      }
     } finally {
-      writing = false;
+      activeRequests -= 1;
+      refreshCurrent();
+      saveStatus();
     }
   }
 
   function queueChange(patch) {
-    pending = { ...pending, ...patch };
-    current = normalize({ ...current, ...patch });
+    const revision = ++requestRevision;
+    for (const [key, value] of Object.entries(patch)) pending.set(key, { value, revision, failed: false });
+    current = normalize({ ...storedSettings, ...pendingValues() });
     fields.tabTitle.disabled = !current.disguiseTab;
-    void savePending();
+    void sendPatch(patch, revision);
   }
 
   async function initialize() {
     setStatus("loadingStatus");
+    const initialRevision = storageRevision;
     try {
       const stored = await browser.storage.local.get(storageKey);
-      current = normalize(stored[storageKey]);
+      if (storageRevision === initialRevision) storedSettings = normalize(stored[storageKey]);
+      current = storedSettings;
       initialized = true;
       form.disabled = false;
       resetButton.disabled = false;
@@ -107,14 +122,18 @@
   });
 
   retryButton.addEventListener("click", () => {
-    if (initialized) void savePending();
+    if (initialized) {
+      const patch = Object.fromEntries([...pending].filter(([, entry]) => entry.failed).map(([key, entry]) => [key, entry.value]));
+      if (Object.keys(patch).length) queueChange(patch);
+    }
     else void initialize();
   });
 
   browser.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName !== "local" || !Object.hasOwn(changes, storageKey) || !initialized) return;
-    current = normalize({ ...normalize(changes[storageKey].newValue), ...inFlight, ...pending });
-    render();
+    if (areaName !== "local" || !Object.hasOwn(changes, storageKey)) return;
+    storageRevision += 1;
+    storedSettings = normalize(changes[storageKey].newValue);
+    if (initialized) refreshCurrent();
   });
 
   void initialize();

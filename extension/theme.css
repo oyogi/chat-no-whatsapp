@@ -304,7 +304,7 @@ html[data-cv-active="true"] [data-cv-sidebar] :where(
   border-radius: 0 !important;
 }
 
-html[data-cv-active="true"] [data-cv-sidebar] nav.group\/sidebar-rail {
+html[data-cv-active="true"] [data-cv-sidebar] :where(nav.group\/sidebar-rail, nav:has([data-sidebar-destination])) {
   background: var(--cv-panel-muted) !important;
   border-inline-end: 1px solid var(--cv-border);
 }
@@ -394,6 +394,40 @@ html[data-cv-active="true"] [data-cv-sidebar] [data-thread-title] {
   font-size: 14px;
   font-weight: 450;
   line-height: 1.45;
+}
+
+html[data-cv-active="true"] [data-cv-sidebar] [data-cv-initial] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+html[data-cv-active="true"] [data-cv-sidebar] [data-cv-initial]::before {
+  content: attr(data-cv-initial);
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--cv-selected);
+  color: var(--cv-accent);
+  font: 500 15px/1 system-ui, sans-serif;
+}
+
+html[data-cv-active="true"] [data-cv-sidebar] [data-cv-initial] > a {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[data-cv-active="true"] [data-cv-sidebar] [data-sidebar-archive-chatgpt-id] button,
+html[data-cv-active="true"] [data-cv-sidebar] [data-app-action-sidebar-thread-row] button,
+html[data-cv-active="true"] [data-cv-sidebar] nav:has([data-sidebar-destination]) button {
+  background-color: transparent;
+  color: var(--cv-muted);
 }
 
 html[data-cv-active="true"] [data-cv-sidebar] :where(
@@ -569,6 +603,22 @@ html[data-cv-active="true"] [data-cv-composer] :where(
 }
 
 html[data-cv-active="true"] [data-cv-composer] :where(
+  [data-composer-leading-controls],
+  [data-composer-trailing-controls]
+) button:not([type="submit"]):not([data-testid="stop-button"]),
+html[data-cv-active="true"] [data-cv-native-header] button {
+  background-color: var(--cv-panel-muted);
+  color: var(--cv-text);
+  border-color: var(--cv-border);
+}
+
+html[data-cv-active="true"] [data-cv-composer] #prompt-textarea[contenteditable="true"]:empty::before {
+  content: attr(data-cv-placeholder);
+  color: var(--cv-muted);
+  pointer-events: none;
+}
+
+html[data-cv-active="true"] [data-cv-composer] :where(
   button[type="submit"],
   button[data-testid="send-button"],
   button[data-testid="stop-button"]
@@ -610,7 +660,8 @@ html[data-cv-active="true"] .cv-backdrop {
 }
 
 @media (min-width: 769px) {
-  html[data-cv-active="true"] :where(.cv-sidebar-toggle, .cv-sidebar-close) {
+  html[data-cv-active="true"] .cv-sidebar-toggle,
+  html[data-cv-active="true"] .cv-sidebar-close {
     display: none;
   }
 
@@ -679,7 +730,7 @@ html[data-cv-active="true"] .cv-backdrop {
     transform: translateX(-110%);
     pointer-events: none;
     box-shadow: 8px 0 32px rgb(0 0 0 / 18%);
-    transition: transform 160ms ease, visibility 160ms;
+    transition: transform 160ms ease;
   }
 
   html[dir="rtl"][data-cv-active="true"] [data-cv-sidebar-panel] {

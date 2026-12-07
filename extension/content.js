@@ -29,13 +29,12 @@
   let tabState = null;
   let query = "";
   let storageRevision = 0;
-  let writeQueue = Promise.resolve();
 
   const fallback = {
     sidebarHeading: "Conversations", searchChats: "Search this list",
     searchHint: "Filters conversations already loaded in the sidebar.",
     noChats: "No conversations in this list match your search.",
-    conversationLabel: "Conversation", newChat: "New conversation",
+    conversationLabel: "Conversation", composerPlaceholder: "Message", newChat: "New conversation",
     toggleSidebar: "Open conversations", closeSidebar: "Close conversations",
     showNative: "Show ChatGPT controls", hideNative: "Hide ChatGPT controls",
     restoreChatGPT: "Restore original interface", saveError: "Could not save. Try again in the extension popup.",
@@ -122,10 +121,8 @@
   }
 
   function updateSettings(patch, origin) {
-    writeQueue = writeQueue.then(async () => {
-      const stored = await browser.storage.local.get(api.storageKey);
-      const next = api.normalize({...api.normalize(stored[api.storageKey]), ...patch});
-      await browser.storage.local.set({[api.storageKey]: next});
+    browser.runtime.sendMessage({type: "chatveil:update-settings", patch}).then((result) => {
+      if (!result?.ok) throw new Error("Settings unavailable");
     }).catch(() => {
       if (origin?.isConnected) {
         origin.title = t("saveError");
@@ -145,7 +142,10 @@
       mark(sidebarPanel, "role", "dialog");
       mark(sidebarPanel, "aria-modal", "true");
       mark(sidebarPanel, "aria-label", t("sidebarHeading"));
-      searchInput?.focus();
+      // Wait until the native off-canvas sidebar becomes focusable.
+      requestAnimationFrame(() => {
+        if (root.getAttribute("data-cv-sidebar-open") === "true") searchInput?.focus();
+      });
     } else {
       restoreAttribute(main, "inert");
       for (const name of ["role", "aria-modal", "aria-label"]) restoreAttribute(sidebarPanel, name);
@@ -225,6 +225,8 @@
       if (url.origin !== location.origin || !url.pathname.includes("/c/")) continue;
       const row = anchor.closest("[data-sidebar-archive-chatgpt-id], [data-sidebar-item], li") || anchor;
       const title = row.querySelector("[data-thread-title]") || anchor;
+      const initial = Array.from((title.textContent || "C").trim())[0] || "C";
+      mark(row, "data-cv-initial", initial.toLocaleUpperCase());
       const visible = !needle || fold(title.textContent || "").includes(needle);
       if (visible) { restoreAttribute(row, "data-cv-filtered"); matches++; }
       else mark(row, "data-cv-filtered");
@@ -247,6 +249,11 @@
     for (const form of main.querySelectorAll('form[data-chatgpt-composer], form[data-thread-find-composer]')) mark(form, "data-cv-composer");
     const editor = main.querySelector(EDITOR);
     if (editor?.closest("form")) mark(editor.closest("form"), "data-cv-composer");
+    if (editor) {
+      mark(editor, "data-cv-placeholder", t("composerPlaceholder"));
+      mark(editor, "aria-label", t("composerPlaceholder"));
+      if (editor.tagName === "TEXTAREA" || editor.hasAttribute("placeholder")) mark(editor, "placeholder", t("composerPlaceholder"));
+    }
     for (const nativeHeader of main.querySelectorAll('[data-app-shell-titlebar], #page-header, #conversation-header, :scope > header')) mark(nativeHeader, "data-cv-native-header");
     const home = main.querySelector("[data-home-feed-composer]");
     if (home) {

@@ -133,5 +133,8 @@
   },
   "restoreChatGPT": {
     "message": "Restore original interface"
+  },
+  "composerPlaceholder": {
+    "message": "Message"
   }
 }
