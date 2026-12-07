@@ -10,6 +10,7 @@ Development release; packages remain unsigned and no AMO submission is claimed.
 
 - Kept the theme active while a recognized conversation remounts. Attribute-only editor readiness, replacement of the page body, missing theme markers and removed extension controls now recover without replacing native drafts or handlers. Explicit disable and authentication routes still restore the native page.
 - Kept native `/local/` Work conversations themed during navigation.
+- Kept message menus open when a delayed focus-scroll event arrives without moving their anchor; actual scrolling that moves the anchor still closes the menu.
 - Reconnected the emoji picker when ChatGPT replaces its editor inside the same form, preserving the new editor's caret and undo behavior.
 - Preserved clicks on later message-menu items when focus moves inside the menu, resolved native action replacements while a menu is open, and preserved the surfaces of native popups inside composer or message controls.
 

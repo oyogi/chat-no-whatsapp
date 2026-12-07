@@ -1175,7 +1175,26 @@ test('v0.7: an already open message menu invokes the replacement native action i
     button.addEventListener('click',()=>window.fixture.actionReplacement.oldCalls++);
   })});
   const trigger=page.locator('[data-chatgpt-assistant-response]').first().locator(':scope > .cv-message-menu-button');
-  await trigger.focus();await trigger.press('Enter');
+  // Focus and activation in one task deliberately leave a native scroll event
+  // queued until after opening. The anchor already has its final position.
+  const opening=await trigger.evaluate(button=>new Promise(resolve=>{
+    const scroller=button.closest('[data-cv-thread-scroll]');
+    let openingBounds;
+    const inspect=()=>({open:!!document.querySelector('body > .cv-message-menu'),bounds:button.getBoundingClientRect().toJSON(),openingBounds});
+    let timer;
+    const onScroll=event=>{
+      if(event.target!==scroller)return;
+      document.removeEventListener('scroll',onScroll,true);clearTimeout(timer);
+      requestAnimationFrame(()=>resolve({observed:true,trusted:event.isTrusted,...inspect()}));
+    };
+    document.addEventListener('scroll',onScroll,true);
+    timer=setTimeout(()=>{document.removeEventListener('scroll',onScroll,true);resolve({observed:false,...inspect()});},1500);
+    scroller.scrollTop=scroller.scrollTop>0?0:Math.min(80,scroller.scrollHeight-scroller.clientHeight);
+    button.focus();button.click();openingBounds=button.getBoundingClientRect().toJSON();
+  }));
+  expect(opening.observed).toBe(true);expect(opening.trusted).toBe(true);
+  expect(opening.bounds).toEqual(opening.openingBounds);
+  expect(opening.open,'A delayed focus scroll at the opening position must not close the menu').toBe(true);
   const item=page.locator('body > .cv-message-menu').getByRole('menuitem',{name:'Copiar resposta',exact:true});
   await expect(item).toBeVisible();
   await page.evaluate(()=>{
@@ -1188,6 +1207,18 @@ test('v0.7: an already open message menu invokes the replacement native action i
   await expect(page.locator('body > .cv-message-menu')).toHaveCount(0);
   await expect(page.locator('[data-cv-action-host],[data-cv-action-anchor]')).toHaveCount(0);
   expect(await page.evaluate(()=>window.fixture.actionReplacement.current.isConnected)).toBe(true);
+
+  await trigger.focus();await trigger.press('Enter');
+  await expect(item).toBeVisible();
+  const displacement=await trigger.evaluate(button=>{
+    const scroller=button.closest('[data-cv-thread-scroll]'),before=button.getBoundingClientRect().top;
+    const max=scroller.scrollHeight-scroller.clientHeight;
+    scroller.scrollTop+=scroller.scrollTop+32<=max?32:-32;
+    return Math.abs(button.getBoundingClientRect().top-before);
+  });
+  expect(displacement).toBeGreaterThan(.5);
+  await expect(page.locator('body > .cv-message-menu')).toHaveCount(0);
+  expect(await page.evaluate(()=>window.fixture.actionReplacement.newCalls)).toBe(1);
 });
 
 test('v0.7: message chevrons keep user and assistant native actions separate and preserve nested native popups', async ({ page }) => {

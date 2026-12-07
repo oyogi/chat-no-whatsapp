@@ -514,7 +514,7 @@
     const above = bounds.top - size.height - 4;
     menu.style.top = `${Math.max(8, Math.min(below + size.height <= innerHeight - 8 ? below : above, innerHeight - size.height - 8))}px`;
     trigger.setAttribute("aria-expanded", "true");
-    activeMenu = {menu, trigger, message, disposable: true};
+    activeMenu = {menu, trigger, message, anchorBounds: bounds, disposable: true};
     menu.addEventListener("keydown", event => {
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeMenu(true); return; }
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
@@ -1750,7 +1750,14 @@
     if (narrowQuery.matches && sidebar?.contains(event.target) && event.target.closest("a[href]")) setSidebar(false, false);
   });
   document.addEventListener("scroll", event => {
-    if (activeMenu?.message && !activeMenu.menu.contains(event.target)) closeMenu();
+    if (activeMenu?.message && !activeMenu.menu.contains(event.target)) {
+      // Focusing an offscreen trigger can queue a scroll event that arrives
+      // after its menu opens. Close only when the measured anchor actually
+      // moved, not for that earlier scroll or an unrelated scrolling pane.
+      const {trigger, anchorBounds} = activeMenu;
+      const bounds = trigger.getBoundingClientRect();
+      if (!trigger.isConnected || ["top", "right", "bottom", "left"].some(edge => Math.abs(bounds[edge] - anchorBounds[edge]) > 0.5)) closeMenu();
+    }
     if (hasLocalUnread && (event.target === document || main?.contains(event.target))) schedule();
   }, true);
   window.addEventListener("resize", () => { if (activeMenu?.message) closeMenu(); });

@@ -37,6 +37,8 @@ Quando não há contagem nativa, uma conclusão de processamento observada enqua
 
 Menus por mensagem mantêm a associação entre o corpo e seus controles originais, inclusive quando usuário e assistente compartilham um turno virtualizado. Os testes verificam callbacks separados, ação desabilitada, item posterior ao primeiro, retorno de foco e um popup nativo dentro da actionbar. Um problema de foco que removia o menu antes do clique foi reproduzido com zero chamadas ao handler e corrigido. Controles sem rótulo permanecem acessíveis na barra nativa. Se o React substitui um botão enquanto o menu está aberto, a opção resolve novamente o controle atual; o handler desconectado não é acionado.
 
+O [CI inicial da 0.7](https://github.com/oyogi/chat-no-whatsapp/actions/runs/47749639416), no SHA `5fbfc3930c4aa28f7f432fa865bc9f34d44a30cae137f572d54dd2c781caf1ca`, aprovou 129/130 casos; os 65 Firefox passaram. O único erro revelou um scroll nativo atrasado pelo foco que fechava o menu recém-aberto no Chromium. A reprodução local capturou o evento chegando depois da abertura sem mudança da posição do trigger. A correção compara a âncora com o retângulo de abertura. A regressão determinística passou: foco e ativação na mesma tarefa preservam o menu; scroll real que desloca a âncora o fecha. Essa execução inicial não é apresentada como aprovação do commit corrigido; o resultado atual deve ser conferido no workflow.
+
 A superfície do popup é medida junto com seus filhos: fundo, padding, dimensões e opacidade devem permanecer originais. A geometria temática verifica envio sem recorte, tinta SVG contida no viewBox, controles de 40 px junto à base no compositor multilinha, destaques verdes fora de popups, divisão lateral única e o botão nativo de ir à última mensagem com handler e visibilidade preservados. A seta de menu pode encobrir o horário no hover sem deslocá-lo: o teste espera o fim da transição e confirma fundo opaco igual ao balão, camada superior, retângulos/texto inalterados e horário visível ao fechar.
 
 ## Metadados originais e calendário
@@ -71,8 +73,8 @@ As medidas históricas da 0.5 e da 0.6 não são reapresentadas como gates desta
 ## Pacote e reprodução
 
 - Arquivo: `chat-no-whatsapp-0.7.0.xpi`, não assinado.
-- Tamanho: **3.332.642 bytes**, com **23 arquivos**; o ZIP tem os mesmos bytes.
-- SHA256: `1af223f49f5bb3a41bced862d17d0681e1902c2dc35d5c81ca0aeb308e97562a`.
+- Tamanho: **3.332.878 bytes**, com **23 arquivos**; o ZIP tem os mesmos bytes.
+- SHA256: `8bcb91b8809d2b6c09f2daa8984352e2e621522faa8be07a99ad5d8cbf1ae647`.
 - Identificador Gecko: **`chat-no-whatsapp@oyogi`**, estável.
 - Repositório público: [oyogi/chat-no-whatsapp](https://github.com/oyogi/chat-no-whatsapp), com licença de código MIT e exclusões documentadas dos ativos de terceiros.
 
@@ -91,6 +93,7 @@ Os registros locais de diagnóstico não são versionados:
 | Geometria e editor | `test-results/interactions-v070-first/`; o caso de menu dessa rodada foi corrigido e reexecutado separadamente. |
 | Replay 0.7 | `test-results/v7-css-actual/`, `v7-css-actual-1366/` e `v7-css-actual-390/`. |
 | Rodada Chromium e correção do assert do título | `test-results/chromium-v070-final/` e `title-filter-v070-final/`. |
+| Scroll tardio de foco e deslocamento real: 1/1 | `test-results/message-scroll-v070-final/`. |
 | Máscara opaca e callbacks do menu: 1/1 | `test-results/message-mask-v070-final/`. |
 | XPI final intacto: 30/30 | `test-results/firefox-v070-final/report.json`. |
 | Referências privadas | `analysis/chatgpt-current/` e `analysis/whatsapp-reference-v5/`, fora do repositório. |
