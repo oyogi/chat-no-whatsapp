@@ -111,6 +111,7 @@ test('structured metadata recognizes message records but not nearby content, arb
       a: { message: { id: 'message-without-author', createdAt: SENT } },
       b: { message: { id: 'message-with-update-only', updated_at: UPDATED } },
       c: { id: 'message-with-role', author: { role: 'user' }, create_time: Date.parse(SENT) / 1000 },
+      d: { id: 'message-with-flat-role', author: {}, role: 'assistant', create_time: SENT },
     },
     account: { id: 'account-date', created_at: CREATED },
     content: { id: 'quoted-date', text: '2026-12-06T18:47:00.000Z', create_time: UPDATED },
@@ -120,6 +121,7 @@ test('structured metadata recognizes message records but not nearby content, arb
   assert.equal(iso(index.conversation('summary-only')), UPDATED);
   assert.equal(iso(index.message('message-without-author')), SENT);
   assert.equal(iso(index.message('message-with-role')), SENT);
+  assert.equal(iso(index.message('message-with-flat-role')), SENT);
   for (const id of ['summary-only', 'message-with-update-only', 'account-date', 'quoted-date', 'configuration-role']) {
     assert.equal(index.message(id), null);
   }
@@ -337,4 +339,70 @@ test('passive lookups bound recursion and ignore global or unrelated app records
   assert.equal(index.messageAt(node, query), null);
   props.messages[0] = record;
   assert.equal(iso(index.messageAt(node, query)), SENT);
+});
+
+test('the supplied Work wrapper depths stay searchable without crossing the outer turn', () => {
+  const index = load().createTimestampIndex(documentWith([]));
+  for (const [role, distance] of [['user', 10], ['assistant', 7]]) {
+    const boundary = { nodeType: 1, parentElement: null };
+    boundary.closest = () => boundary;
+    const hosts = Array.from({ length: distance }, () => ({ nodeType: 1, closest: () => boundary }));
+    for (let position = 0; position < hosts.length; position++) hosts[position].parentElement = hosts[position + 1] || boundary;
+    const original = { id: `deep-${role}`, author: { role }, create_time: SENT };
+    let fiber = { tag: 5, stateNode: boundary, memoizedProps: {
+      message: { id: 'outside-the-turn', author: { role }, create_time: UPDATED },
+    } };
+    for (let position = hosts.length - 1; position >= 0; position--) {
+      const component = { tag: 0, memoizedProps: position === hosts.length - 1 ? { message: original } : {}, return: fiber };
+      fiber = { tag: 5, stateNode: hosts[position], memoizedProps: {}, return: { tag: 0, memoizedProps: {}, return: component } };
+    }
+    hosts[0].__reactFiber$deepFixture = fiber;
+    assert.equal(iso(index.messageAt(hosts[0], { ids: [`deep-${role}`], role })), SENT);
+    assert.equal(index.messageAt(hosts[0], { ids: ['outside-the-turn'], role }), null);
+  }
+});
+
+test('an untyped alias cannot suppress the same record reached with an explicit message role', () => {
+  const index = load().createTimestampIndex(documentWith([]));
+  const record = { id: 'shared-prompt', createdAt: CREATED };
+  const { node, parent } = messageHost({ message: record });
+  parent.__reactProps$fixture = { acceptedPrompt: record };
+  assert.equal(iso(index.messageAt(node, { ids: ['shared-prompt'], role: 'user' })), CREATED);
+  assert.equal(index.messageAt(node, { ids: ['shared-prompt'], role: 'assistant' }), null);
+  record.author = { role: 'assistant' };
+  assert.equal(index.messageAt(node, { ids: ['shared-prompt'], role: 'user' }), null);
+});
+
+test('sidebar dates follow local civil days, locale labels and the reference week/date categories', () => {
+  const { createSidebarDateFormatter } = load();
+  const format = createSidebarDateFormatter({ locale: 'pt-BR', timeZone: 'America/Sao_Paulo' });
+  const now = new Date('2026-12-07T02:30:00.000Z'); // Still December 6 locally.
+  assert.equal(format(new Date('2026-12-07T01:05:00.000Z'), now), '22:05');
+  assert.equal(format('2026-12-06T02:50:00.000Z', now), 'Ontem');
+  assert.equal(format('2026-12-04T15:00:00.000Z', now), 'sexta-feira');
+  assert.equal(format('2026-11-30T15:00:00.000Z', now), 'segunda-feira');
+  assert.equal(format('2026-11-29T15:00:00.000Z', now), '29/11/2026');
+  assert.equal(format('2026-12-08T15:00:00.000Z', now), '08/12/2026');
+  assert.equal(format('2025-12-31T20:00:00.000Z', '2026-01-01T04:00:00.000Z'), 'Ontem');
+  assert.equal(format(new Date(NaN), now), '');
+  assert.equal(format(null, now), '');
+  assert.equal(format(CREATED, new Date(NaN)), '');
+  const english = createSidebarDateFormatter({ locale: 'en-US', timeZone: 'America/Sao_Paulo' });
+  assert.equal(english('2026-12-06T02:50:00.000Z', now), 'Yesterday');
+  assert.equal(english('2026-12-04T15:00:00.000Z', now), 'Friday');
+  const custom = createSidebarDateFormatter({ locale: 'pt-BR', timeZone: 'UTC', yesterdayLabel: 'ONTEM' });
+  assert.equal(custom('2026-12-06T15:00:00.000Z', '2026-12-07T15:00:00.000Z'), 'ONTEM');
+});
+
+test('sidebar yesterday and weekday labels survive short and long daylight-saving days', () => {
+  const format = load().createSidebarDateFormatter({ locale: 'en-US', timeZone: 'America/New_York' });
+  // Spring-forward: these are distinct civil days despite less than 24h.
+  const springNow = '2026-03-09T04:30:00.000Z';
+  assert.equal(format('2026-03-08T05:15:00.000Z', springNow), 'Yesterday');
+  assert.equal(format('2026-03-08T04:50:00.000Z', springNow), 'Saturday');
+  // Fall-back: yesterday started over 25h earlier, with a repeated 01:30.
+  const autumnNow = '2026-11-02T05:30:00.000Z';
+  assert.equal(format('2026-11-01T04:15:00.000Z', autumnNow), 'Yesterday');
+  assert.equal(format('2026-11-01T05:30:00.000Z', '2026-11-01T20:00:00.000Z'), '01:30');
+  assert.equal(format('2026-11-01T06:30:00.000Z', '2026-11-01T20:00:00.000Z'), '01:30');
 });

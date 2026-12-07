@@ -37,6 +37,39 @@
     return new Date(milliseconds);
   }
 
+  function createSidebarDateFormatter({locale, timeZone, yesterdayLabel} = {}) {
+    const clock = new Intl.DateTimeFormat(locale, {timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
+    const weekday = new Intl.DateTimeFormat(locale, {timeZone, weekday: "long"});
+    const calendar = new Intl.DateTimeFormat("en", {timeZone, calendar: "gregory", numberingSystem: "latn", year: "numeric", month: "2-digit", day: "2-digit"});
+    const relative = new Intl.RelativeTimeFormat(locale, {numeric: "auto"});
+    const yesterday = typeof yesterdayLabel === "string" && yesterdayLabel ? yesterdayLabel :
+      relative.format(-1, "day").replace(/^./u, first => first.toLocaleUpperCase(locale));
+    const asDate = value => {
+      // Accept Date instances across realms without consulting their methods.
+      try {
+        const milliseconds = Date.prototype.getTime.call(value);
+        return Number.isFinite(milliseconds) ? new Date(milliseconds) : null;
+      } catch { return parseTimestamp(value); }
+    };
+    const localDay = date => {
+      const fields = Object.fromEntries(calendar.formatToParts(date).filter(part => ["year", "month", "day"].includes(part.type)).map(part => [part.type, part.value]));
+      return {...fields, ordinal: Date.UTC(Number(fields.year), Number(fields.month) - 1, Number(fields.day)) / 86400000};
+    };
+    return (value, now = new Date()) => {
+      const date = asDate(value);
+      const reference = asDate(now);
+      if (!date || !reference) return "";
+      const day = localDay(date);
+      // Civil-day ordinals, rather than elapsed 24-hour periods, handle local
+      // midnight and both daylight-saving transitions correctly.
+      const daysAgo = localDay(reference).ordinal - day.ordinal;
+      if (daysAgo === 0) return clock.format(date);
+      if (daysAgo === 1) return yesterday;
+      if (daysAgo >= 2 && daysAgo <= 6) return weekday.format(date);
+      return `${day.day}/${day.month}/${day.year.padStart(4, "0")}`;
+    };
+  }
+
   function readDate(record, fields) {
     for (const field of fields) {
       if (!has(record, field)) continue;
@@ -57,7 +90,7 @@
     if (!id) return;
     const created = readDate(record, CREATE_FIELDS);
     const updated = readDate(record, UPDATE_FIELDS);
-    const role = object(record.author) ? record.author.role : null;
+    const role = (object(record.author) ? record.author.role : undefined) ?? record.role;
     if (created !== null && (messageContext || ["user", "assistant", "system", "tool"].includes(role))) {
       mergeTime(messages, id, created, revision);
       return;
@@ -182,7 +215,9 @@
     let boundary;
     try {
       boundary = node.closest('[data-virtualized-turn], [data-testid^="conversation-turn-"], main, [role="main"]');
-      for (let host = node, count = 0; host && count < 6; host = host.parentElement, count++) {
+      // The supplied Work DOM has ten user-message wrappers and seven
+      // assistant-message wrappers before the virtualized-turn boundary.
+      for (let host = node, count = 0; host && count < 16; host = host.parentElement, count++) {
         if (host === boundary && host !== node) break;
         const exposed = pageHost(host);
         if (exposed) { hosts.push(exposed); hostSet.add(exposed); }
@@ -201,7 +236,7 @@
           if (props && typeof props === "object") roots.push(props);
         } else if (/^__reactFiber\$/u.test(name)) {
           let fiber = ownData(host, name);
-          while (fiber && typeof fiber === "object" && !fibers.has(fiber) && fibers.size < 16) {
+          while (fiber && typeof fiber === "object" && !fibers.has(fiber) && fibers.size < 48) {
             fibers.add(fiber);
             const tag = ownData(fiber, "tag");
             const state = ownData(fiber, "stateNode");
@@ -220,16 +255,22 @@
     // if their original creation time, exact identity or role is unavailable.
     const fields = ["message", "messages", "messageData", "response", "assistantResponse", "assistantMessage", "acceptedPrompt", "userMessage", "prompt", "item", "items", "data", "props", "children"];
     const queue = roots.map(value => ({value, depth: 0, inheritedRole: null}));
-    const visited = new Set();
-    for (let cursor = 0; cursor < queue.length && visited.size < 128; cursor++) {
+    const visited = new Map();
+    let visits = 0;
+    for (let cursor = 0; cursor < queue.length && visits < 128; cursor++) {
       const {value, depth, inheritedRole} = queue[cursor];
-      if (!value || typeof value !== "object" || depth > 6 || visited.has(value)) continue;
-      visited.add(value);
+      if (!value || typeof value !== "object" || depth > 6) continue;
       let array;
       try { array = Array.isArray(value); } catch { continue; }
       const authorRole = ownData(ownData(value, "author"), "role");
       const declaredRole = authorRole ?? ownData(value, "role");
       const actualRole = declaredRole ?? inheritedRole;
+      const context = ["user", "assistant"].includes(actualRole) ? actualRole : "untyped";
+      const roles = visited.get(value) || new Set();
+      if (roles.has(context)) continue;
+      roles.add(context);
+      visited.set(value, roles);
+      visits++;
       const matchesId = ["id", "message_id", "messageId"].some(field => wanted.has(identity(ownData(value, field))));
       if (matchesId && actualRole === role) {
         for (const field of CREATE_FIELDS) {
@@ -374,5 +415,5 @@
     });
   }
 
-  globalThis.ChatNoWhatsappMetadata = Object.freeze({parseTimestamp, createTimestampIndex, createAvatarAssignments});
+  globalThis.ChatNoWhatsappMetadata = Object.freeze({parseTimestamp, createSidebarDateFormatter, createTimestampIndex, createAvatarAssignments});
 })();
