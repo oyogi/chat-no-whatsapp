@@ -2,39 +2,30 @@
 
 A Firefox extension that gives **chatgpt.com** the appearance of WhatsApp Web while keeping ChatGPT's conversations, editor and native actions.
 
-[Português](../README.md) · [Repository](https://github.com/oyogi/chat-no-whatsapp)
-
-**0.6.0 · Firefox Desktop 140+ · packages remain unsigned**
+[Português](../README.md)
 
 ![Preview with a fictional conversation](screenshots/demo-dark.png)
 
-The preview uses a test page. [Light theme](screenshots/demo-light.png) · [Validation](VERIFICATION.md).
+## Installation
 
-## Try it in Firefox
+Requires **Firefox Desktop 140 or later**.
 
-1. Download and extract the source, or use the extension ZIP.
+1. On GitHub, choose **Code → Download ZIP** and extract the archive.
 2. Open `about:debugging#/runtime/this-firefox`.
-3. Choose **Load Temporary Add-on** and select `extension/manifest.json` or the ZIP.
-4. Open or reload [chatgpt.com](https://chatgpt.com/) and use the extension's toolbar button to adjust its appearance.
+3. Choose **Load Temporary Add-on** and select `extension/manifest.json` in the extracted directory.
+4. Open or reload `chatgpt.com`.
 
-Temporary installation ends when Firefox restarts. Permanent installation requires Mozilla signing; see [Publication](AMO.md).
+Installation ends when Firefox restarts. The package is not yet signed by Mozilla.
 
-**Coming from 0.4 or earlier?** Disable or remove the old version before installing the current release. Since 0.5, the identifier is `chat-no-whatsapp@oyogi`; preferences from the previous identity do not migrate automatically. Version 0.6 keeps the same ID as 0.5.
+## Usage
 
-## Features
+Use ChatGPT as usual. The theme includes sidebar search and filters, pictures, message bubbles, emoji and a “typing…” indicator. Times appear when original metadata is available; search filters items already loaded by the site.
 
-- Sidebar search, category filters, local pictures and group-style avatars for projects.
-- Message bubbles, available original times and a “typing…” indicator during native processing.
-- Compact editor, emoji and attachments; native actions with their icons and menus, plus voice/video when available.
-- Dark, light and system themes; English and Portuguese interface.
-- WhatsApp tab title and favicon while the theme is enabled.
-- Configurable assistant name and native controls. **Alt + Shift + W** toggles the theme.
-
-Search only filters items already loaded by the site. The service and URL remain ChatGPT. Website changes may require extension updates.
+Use the extension's toolbar button to choose a dark, light or system theme and set the assistant's name. **Alt + Shift + W** toggles the appearance. The interface is available in English and Portuguese.
 
 ## Development
 
-Inside the project directory:
+With Node.js 22+ and Python 3.10+, run inside the project directory:
 
 ```bash
 npm ci
@@ -42,12 +33,10 @@ npm run check
 npm run build
 ```
 
-The build creates `dist/chat-no-whatsapp-0.6.0.zip` and `.xpi`, both unsigned. Environment setup, commands, Conventional Commits and tests: [CONTRIBUTING.md](../CONTRIBUTING.md).
+The build creates `.zip` and `.xpi` packages in `dist/`.
 
 ## Privacy and license
 
-Local preferences, bundled images, and no telemetry or conversation transmission by the extension. Access is limited to `chatgpt.com` and the `storage` permission. [Privacy policy](../PRIVACY.md).
+Local processing and preferences, with no telemetry or conversation transmission by the extension.
 
-Original code is licensed under [MIT](../LICENSE). Wallpaper, favicon and other third-party resources are covered by the [source and license notices](../THIRD_PARTY_NOTICES.md). The project is independent and has no affiliation with OpenAI, WhatsApp or Meta.
-
-[AMO preparation](AMO.md) · [Manual tests](TESTING.md) · [Security](../SECURITY.md)
+Original code is licensed under [MIT](../LICENSE); third-party resources are covered by the [license notices](../THIRD_PARTY_NOTICES.md). This independent project has no affiliation with OpenAI, WhatsApp or Meta.
