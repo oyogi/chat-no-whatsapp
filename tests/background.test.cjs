@@ -45,14 +45,14 @@ test("concurrent popup, content, and shortcut updates share one queue and preser
     app.update({ contactName: "Project team" }),
     app.command("toggle-theme"),
     app.update({ colorScheme: "dark" }),
-    app.update({ density: "compact" }),
+    app.update({ nativeControls: true }),
   ]);
   assert(outcomes.every((result) => result.ok));
   assert.equal(app.state.writes, 4);
   assert.equal(app.state.values.chatveilSettings.contactName, "Project team");
   assert.equal(app.state.values.chatveilSettings.enabled, false);
   assert.equal(app.state.values.chatveilSettings.colorScheme, "dark");
-  assert.equal(app.state.values.chatveilSettings.density, "compact");
+  assert.equal(app.state.values.chatveilSettings.nativeControls, true);
 });
 
 test("only internal messages of the expected type can mutate preferences", async () => {
@@ -94,10 +94,10 @@ test("a storage failure reports failure without poisoning subsequent mutations",
 
 test("an accepted edit finishes without its caller waiting for the response", async () => {
   const app = backend();
-  void app.update({ tabTitle: "Messages", disguiseTab: true });
+  void app.update({ contactName: "Messages", nativeControls: true });
   assert.equal(app.state.writes, 0, "Storage is asynchronous");
   for (let i = 0; i < 20 && !app.state.writes; i += 1) await tick();
   assert.equal(app.state.writes, 1);
-  assert.equal(app.state.values.chatveilSettings.tabTitle, "Messages");
-  assert.equal(app.state.values.chatveilSettings.disguiseTab, true);
+  assert.equal(app.state.values.chatveilSettings.contactName, "Messages");
+  assert.equal(app.state.values.chatveilSettings.nativeControls, true);
 });

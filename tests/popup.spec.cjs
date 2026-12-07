@@ -63,18 +63,15 @@ async function openPopup(page, { locale = "en", failReads = 0 } = {}) {
   await page.addScriptTag({ path: path.join(extension, "background.js") });
 }
 
-test("Portuguese settings apply immediately and tab disguise requires an explicit choice", async ({ page }) => {
+test("Portuguese settings apply immediately and spacing and tab overrides are absent", async ({ page }) => {
   await openPopup(page, { locale: "pt_BR" });
   await expect(page.locator("#enabled")).toBeEnabled();
   await expect(page.locator("#enabled")).toBeChecked();
-  await expect(page.locator("#disguiseTab")).not.toBeChecked();
-  await expect(page.locator("#tabTitle")).toBeDisabled();
+  await expect(page.locator("#disguiseTab, #tabTitle, #density")).toHaveCount(0);
+  await expect(page.locator(".tab-note")).toContainText("WhatsApp");
   await expect(page.locator("#contactName")).toHaveValue("Assistente");
   await expect(page.locator("#reset")).toHaveText("Restaurar padrão");
 
-  await page.locator('label[for="disguiseTab"]').click();
-  await expect(page.locator("#tabTitle")).toBeEnabled();
-  await expect.poll(() => page.evaluate(() => window.__testStorage.values.chatveilSettings?.disguiseTab)).toBe(true);
 
   // A keyboard user can toggle the same accessible native input.
   await page.locator("#enabled").focus();
@@ -88,12 +85,10 @@ test("rapid edits preserve every changed field while asynchronous writes overlap
   await expect(page.locator("#enabled")).toBeEnabled();
   await page.locator("#contactName").fill("Project team");
   await page.locator("#colorScheme").selectOption("dark");
-  await page.locator("#density").selectOption("compact");
   await page.locator('label[for="nativeControls"]').click();
   await expect.poll(() => page.evaluate(() => window.__testStorage.values.chatveilSettings)).toMatchObject({
     contactName: "Project team",
     colorScheme: "dark",
-    density: "compact",
     nativeControls: true,
   });
   await page.locator("#reset").click();
@@ -101,9 +96,7 @@ test("rapid edits preserve every changed field while asynchronous writes overlap
     enabled: true,
     contactName: "Assistant",
     colorScheme: "dark",
-    density: "comfortable",
     nativeControls: false,
-    disguiseTab: false,
   });
 });
 
@@ -148,10 +141,10 @@ test("settings updated by another extension context are reflected without a relo
   await openPopup(page);
   await expect(page.locator("#enabled")).toBeEnabled();
   await page.evaluate(() => browser.storage.local.set({
-    chatveilSettings: { enabled: false, colorScheme: "light", contactName: "Updated elsewhere", disguiseTab: true },
+    chatveilSettings: { enabled: false, colorScheme: "light", contactName: "Updated elsewhere", nativeControls: true },
   }));
   await expect(page.locator("#enabled")).not.toBeChecked();
   await expect(page.locator("#colorScheme")).toHaveValue("light");
   await expect(page.locator("#contactName")).toHaveValue("Updated elsewhere");
-  await expect(page.locator("#tabTitle")).toBeEnabled();
+  await expect(page.locator("#nativeControls")).toBeChecked();
 });

@@ -46,6 +46,14 @@ test("extension source is readable, parseable and has no networking or HTML inje
   }
 });
 
+test("the supplied wallpaper is inert and appearance assets are loaded locally", () => {
+  const wallpaper = fs.readFileSync(path.join(ext, "assets/wallpaper.svg"), "utf8");
+  assert.doesNotMatch(wallpaper, /<(?:script|foreignObject|image|iframe)\b|\b(?:on\w+|href|xlink:href)\s*=/i);
+  const css = fs.readFileSync(path.join(ext, "theme.css"), "utf8");
+  assert.doesNotMatch(css, /url\(\s*["']?https?:/i);
+  assert.ok(fs.existsSync(path.join(root, "THIRD_PARTY_NOTICES.md")));
+});
+
 test("rapid shortcut commands preserve toggle ordering without storing page data", async () => {
   const context = vm.createContext({});
   let listener;

@@ -52,6 +52,7 @@ with zipfile.ZipFile(PACKAGE) as archive:
 expected_id = manifest["browser_specific_settings"]["gecko"]["id"]
 classic = (REPO / "tests/fixtures/classic-chat.html").read_text(encoding="utf-8")
 work = (REPO / "tests/fixtures/work-home.html").read_text(encoding="utf-8")
+work_thread = (REPO / "tests/fixtures/work-thread.html").read_text(encoding="utf-8")
 checks = []
 served = []
 blocked = []
@@ -100,7 +101,7 @@ def fixture_response(request):
     if url.path in ("/fixture-icon.png", "/favicon.ico"):
         request.provide_response(status=204, body="")
     elif url.path in ("/", "/auth/login"):
-        html = work if url.query == "fixture=work" else classic
+        html = work if url.query == "fixture=work" else work_thread if url.query == "fixture=thread" else classic
         request.provide_response(
             status=200,
             headers={"content-type": "text/html; charset=utf-8"},
@@ -189,8 +190,6 @@ try:
     wait_setting("colorScheme", "light")
     Select(driver.find_element(By.ID, "colorScheme")).select_by_value("dark")
     wait_setting("colorScheme", "dark")
-    Select(driver.find_element(By.ID, "density")).select_by_value("compact")
-    wait_setting("density", "compact")
     replace_input("contactName", "Demo <script>")
     wait_setting("contactName", "Demo <script>")
     driver.refresh()
@@ -199,23 +198,19 @@ try:
 
     tab(page_tab)
     wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-theme")') == "dark")
-    assert evaluate('return document.documentElement.getAttribute("data-cv-density")') == "compact"
+    assert not driver.find_elements(By.ID, "density")
     assert driver.find_element(By.CSS_SELECTOR, ".cv-contact-name").text == "Demo <script>"
     assert evaluate('return document.querySelector(".cv-contact-name script")') is None
     passed("storage changes reach existing content tab and user label remains text")
     driver.save_screenshot(str(OUTPUT / "firefox-classic-dark.png"))
 
-    native_title = driver.title
-    native_icon = evaluate('return document.querySelector("link[rel=icon]").getAttribute("href")')
-    tab(popup_tab)
-    driver.find_element(By.CSS_SELECTOR, 'label[for="disguiseTab"]').click()
-    wait_setting("disguiseTab", True)
-    replace_input("tabTitle", "Team messages")
-    wait_setting("tabTitle", "Team messages")
-    tab(page_tab)
-    wait.until(lambda _driver: driver.title == "Team messages")
-    assert evaluate('return document.querySelector("link[rel=icon]").href').startswith("moz-extension://")
-    passed("opt-in title and icon use extension asset")
+    assert driver.title == "WhatsApp"
+    assert evaluate('return document.querySelector("link[rel=icon]").href').endswith("/assets/whatsapp-tab.webp")
+    native_title = "Native conversation after navigation"
+    native_icon = "/next-native-icon.png"
+    evaluate("document.title=arguments[0];document.querySelector('link[rel=icon]').setAttribute('href',arguments[1]);", native_title, native_icon)
+    wait.until(lambda _driver: driver.title == "WhatsApp")
+    passed("WhatsApp title and phone icon apply automatically and track native updates")
 
     tab(popup_tab)
     driver.find_element(By.CSS_SELECTOR, 'label[for="enabled"]').click()
@@ -232,7 +227,6 @@ try:
     tab(popup_tab)
     driver.find_element(By.ID, "reset").click()
     wait_setting("enabled", True)
-    wait_setting("disguiseTab", False)
     tab(page_tab)
     wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-active")') == "true")
     driver.find_element(By.CSS_SELECTOR, '[data-testid="send-button"]').click()
@@ -269,6 +263,19 @@ try:
     wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-controls")') == "false")
     passed("category filters and options menu use the native rows and controls")
     driver.save_screenshot(str(OUTPUT / "firefox-work-home.png"))
+
+    driver.get("https://chatgpt.com/?fixture=thread")
+    wait.until(lambda _driver: evaluate("return document.querySelectorAll('[data-cv-message]').length") == 4)
+    assert evaluate("return window.fixture.editor === document.querySelector('[data-composer-markdown]')")
+    assert evaluate("return document.querySelectorAll('[data-cv-message=user]').length") == 2
+    assert evaluate("return document.querySelectorAll('[data-cv-message=assistant]').length") == 2
+    assert evaluate("return document.querySelectorAll('h4[data-cv-message]').length") == 0
+    widths = evaluate("const a=document.querySelector('[data-cv-sidebar-panel]').getBoundingClientRect();const b=document.querySelector('#app-shell-sidebar').getBoundingClientRect();const c=document.querySelector('[data-cv-composer]').getBoundingClientRect();const m=document.querySelector('[data-cv-main]').getBoundingClientRect();return {panel:a.width,inner:b.width,composer:c.width,main:m.width}")
+    assert abs(widths["panel"] - widths["inner"]) <= 2
+    assert widths["composer"] > widths["main"] * 0.9
+    assert driver.title == "WhatsApp"
+    passed("current Work thread has real message bubbles, full sidebar and aligned native composer", widths)
+    driver.save_screenshot(str(OUTPUT / "firefox-work-thread.png"))
 
     driver.set_window_size(390, 844)
     wait.until(lambda _driver: evaluate("return window.innerWidth") < 769)

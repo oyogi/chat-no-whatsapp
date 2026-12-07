@@ -12,10 +12,7 @@ const pageErrors = new WeakMap();
 const defaultSettings = {
   enabled: true,
   colorScheme: 'light',
-  disguiseTab: false,
-  tabTitle: 'Conversations',
   contactName: 'Assistant',
-  density: 'comfortable',
   nativeControls: false,
 };
 
@@ -30,8 +27,9 @@ async function loadFixture(page, name = 'classic-chat', options = {}) {
     }
     const assetName = path.basename(url.pathname);
     const localAsset = path.join(extension, 'assets', assetName);
-    if (/^(?:wallpaper\.svg|icon(?:-\d+)?\.(?:svg|png))$/.test(assetName) && fs.existsSync(localAsset)) {
-      return route.fulfill({ status: 200, path: localAsset, contentType: assetName.endsWith('.svg') ? 'image/svg+xml' : 'image/png' });
+    if (/^(?:wallpaper\.svg|whatsapp-tab\.webp|icon(?:-\d+)?\.(?:svg|png))$/.test(assetName) && fs.existsSync(localAsset)) {
+      const contentType = assetName.endsWith('.svg') ? 'image/svg+xml' : assetName.endsWith('.webp') ? 'image/webp' : 'image/png';
+      return route.fulfill({ status: 200, path: localAsset, contentType });
     }
     if (/icon\.(svg|png)$/.test(url.pathname)) {
       return route.fulfill({
@@ -89,6 +87,13 @@ async function loadFixture(page, name = 'classic-chat', options = {}) {
   await page.evaluate(() => {
     // Preserve references and every original attribute so disabling can be
     // checked against the untouched native page, not a re-created approximation.
+    window.__nativeMetadata = {
+      title: document.title,
+      icons: [...document.querySelectorAll('link[rel~="icon"]')].map(node => ({
+        node,
+        attributes: [...node.attributes].map(attribute => [attribute.name, attribute.value]).sort(),
+      })),
+    };
     window.__nativeNodes = [...document.querySelectorAll('*')].map(node => ({
       node,
       attributes: [...node.attributes].map(attribute => [attribute.name, attribute.value]).sort(),
@@ -122,12 +127,12 @@ test.afterEach(async ({ page }) => {
   expect(pageErrors.get(page), 'Unexpected errors in the native page or content script').toEqual([]);
 });
 
-for (const fixture of ['work-home', 'classic-chat']) {
+for (const fixture of ['work-home', 'classic-chat', 'work-thread']) {
   test(`${fixture}: preserves the native editor, form and send handlers`, async ({ page }, testInfo) => {
     await loadFixture(page, fixture);
-    const editor = fixture === 'work-home'
-      ? page.locator('[data-composer-markdown][contenteditable="true"]')
-      : page.locator('#prompt-textarea');
+    const editor = fixture === 'classic-chat'
+      ? page.locator('#prompt-textarea')
+      : page.locator('[data-composer-markdown][contenteditable="true"]');
     await expect(editor).toBeVisible();
     await expect(page.locator('.cv-chat-header')).toHaveCount(1);
     expect(await page.evaluate(() => window.fixture.editor.isConnected &&
@@ -156,9 +161,9 @@ for (const fixture of ['work-home', 'classic-chat']) {
 
   test(`${fixture}: preference changes are live and disabling restores the original DOM`, async ({ page }, testInfo) => {
     await loadFixture(page, fixture);
-    const originalTitle = await page.title();
+    const originalTitle = await page.evaluate(() => window.__nativeMetadata.title);
     const lightColor = await page.locator('.cv-chat-header').evaluate(node => getComputedStyle(node).backgroundColor);
-    await preferences(page, { colorScheme: 'dark', density: 'compact', contactName: 'Project notes', nativeControls: true });
+    await preferences(page, { colorScheme: 'dark', contactName: 'Project notes', nativeControls: true });
     await expect(page.locator('.cv-contact-name')).toHaveText('Project notes');
     await expect(page.locator('[data-cv-native-header]')).toBeVisible();
     const darkColor = await page.locator('.cv-chat-header').evaluate(node => getComputedStyle(node).backgroundColor);
@@ -256,42 +261,47 @@ test('SPA main replacement is themed once and leaves the native navigation intac
   expect(await page.evaluate(() => window.fixture.replacement.sends)).toBe(1);
 });
 
-test('tab disguise is opt in and restores the latest native SPA title and icon', async ({ page }) => {
+test('enabled theme always masks the tab and restores the latest native SPA title and icon', async ({ page }) => {
   await loadFixture(page);
-  await expect(page).toHaveTitle('Weekend project – ChatGPT');
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/fixture-icon.png');
-  await preferences(page, { disguiseTab: true, tabTitle: 'Conversations' });
-  await expect(page).toHaveTitle('Conversations');
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /__chatveil-extension\/assets\/icon\.svg$/);
+  expect(await page.evaluate(() => window.__nativeMetadata.title)).toBe('Weekend project – ChatGPT');
+  await expect(page).toHaveTitle('WhatsApp');
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /__chatveil-extension\/assets\/whatsapp-tab\.webp$/);
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('type', 'image/webp');
+  await expect(page.locator('.cv-sidebar-heading h2')).toHaveText('WhatsApp');
+  await expect(page.locator('.cv-contact small')).toHaveCount(0);
   await page.evaluate(() => {
     history.pushState({}, '', '/c/new-native-topic');
     document.title = 'New native topic – ChatGPT';
     // A page may update only href, leaving its existing type/sizes unchanged.
     document.querySelector('link[rel="icon"]').setAttribute('href', '/next-icon.png');
   });
-  await expect(page).toHaveTitle('Conversations');
-  await preferences(page, { tabTitle: 'Team notes' });
-  await expect(page).toHaveTitle('Team notes');
+  await expect(page).toHaveTitle('WhatsApp');
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /whatsapp-tab\.webp$/);
   await preferences(page, { enabled: false });
   await expect(page).toHaveTitle('New native topic – ChatGPT');
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/next-icon.png');
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('type', 'image/png');
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('sizes', '32x32');
+  await preferences(page, { enabled: true });
+  await expect(page).toHaveTitle('WhatsApp');
+  await preferences(page, { enabled: false });
+  await expect(page).toHaveTitle('New native topic – ChatGPT');
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/next-icon.png');
 });
 
 test('temporary tab icon is removed when the native page had no icon', async ({ page }) => {
   await loadFixture(page, 'work-home');
-  await expect(page.locator('link[rel~="icon"]')).toHaveCount(0);
-  await preferences(page, { disguiseTab: true });
+  expect(await page.evaluate(() => window.__nativeMetadata.icons.length)).toBe(0);
   await expect(page.locator('link[rel~="icon"]')).toHaveCount(1);
-  await preferences(page, { disguiseTab: false });
+  await expect(page.locator('link[rel~="icon"]')).toHaveAttribute('href', /whatsapp-tab\.webp$/);
+  await preferences(page, { enabled: false });
   await expect(page.locator('link[rel~="icon"]')).toHaveCount(0);
   await expect(page).toHaveTitle('ChatGPT');
 });
 
 test('sidebar search filters native chats, Work tasks and projects without removing them', async ({ page }) => {
   await loadFixture(page, 'work-home');
-  const search = page.getByRole('searchbox', { name: 'Search this list' });
+  const search = page.getByRole('searchbox', { name: 'Search or start a new chat' });
   await search.fill('PLANEJAMENTO');
   await expect(page.getByRole('link', { name: 'Planejamento da semana' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ideias para um projeto' })).toBeHidden();
@@ -315,7 +325,7 @@ test('sidebar search filters native chats, Work tasks and projects without remov
 
 test('sidebar search is accent insensitive and newly mounted chats are included', async ({ page }) => {
   await loadFixture(page);
-  const search = page.getByRole('searchbox', { name: 'Search this list' });
+  const search = page.getByRole('searchbox', { name: 'Search or start a new chat' });
   await search.fill('CAFE');
   await expect(page.getByRole('link', { name: 'Receitas com café' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Weekend project' })).toBeHidden();
@@ -349,7 +359,7 @@ for (const width of [390, 768]) {
     expect(await code.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
     const toggle = page.getByRole('button', { name: 'Open conversations', exact: true });
     await toggle.click();
-    const search = page.getByRole('searchbox', { name: 'Search this list' });
+    const search = page.getByRole('searchbox', { name: 'Search or start a new chat' });
     await expect(search).toBeFocused();
     await expect(page.locator('aside')).toHaveAttribute('aria-modal', 'true');
     await expect(page.locator('main')).toHaveAttribute('inert', '');
@@ -442,7 +452,7 @@ test('home composer docks at the bottom with native input and actions on one row
 test('category filters compose with search and disabling restores every native category', async ({ page }) => {
   await loadFixture(page, 'work-home');
   const chips = page.locator('.cv-filters');
-  const search = page.getByRole('searchbox', { name: 'Search this list' });
+  const search = page.getByRole('searchbox', { name: 'Search or start a new chat' });
   const project = page.locator('[data-app-action-sidebar-project-row]').getByRole('button', { name: 'Projeto exemplo' });
   const task = page.locator('a[href="/local/fixture-task"]');
   const chat = page.locator('a[href="/c/fixture-beta"]');
@@ -582,7 +592,7 @@ test('native dialog editors remain untouched while the main conversation stays t
 
 test('active sidebar search updates when native titles change through either text mutation', async ({ page }) => {
   await loadFixture(page);
-  const search = page.getByRole('searchbox', { name: 'Search this list' });
+  const search = page.getByRole('searchbox', { name: 'Search or start a new chat' });
   const conversation = page.locator('a[href="/c/weekend"]');
   await search.fill('Weekend');
   await expect(conversation).toBeVisible();
@@ -604,3 +614,182 @@ test('active sidebar search updates when native titles change through either tex
   await expect(conversation).toHaveText('Renamed again');
   await expect(page.locator('a[href="/c/algorithms"]')).toBeVisible();
 });
+
+test('current Work thread decorates visible bodies without turning screen-reader role headings into bubbles', async ({ page }) => {
+  await loadFixture(page, 'work-thread');
+  await expect(page.locator('[data-message-author-role]')).toHaveCount(0);
+  await expect(page.locator('[data-cv-message="user"]')).toHaveCount(2);
+  await expect(page.locator('[data-cv-message="assistant"]')).toHaveCount(2);
+  await expect(page.locator('[data-conversation-role][data-cv-message]')).toHaveCount(0);
+  await expect(page.locator('[data-virtualized-turn][data-cv-turn]')).toHaveCount(0);
+  const assistants = page.locator('[data-chatgpt-assistant-response]');
+  await expect(assistants.nth(0).locator('[data-response-body]')).toHaveCount(1);
+  await expect(assistants.nth(1).locator('[data-response-body]')).toHaveCount(0);
+
+  const rendering = await page.evaluate(() => {
+    const native = window.__nativeNodes.map(entry => entry.node);
+    const bodies = [...document.querySelectorAll('[data-user-message-bubble], [data-chatgpt-assistant-response]')];
+    return {
+      identical: bodies.every(node => native.includes(node) && node.isConnected),
+      bubbles: bodies.map(node => {
+        const style = getComputedStyle(node), box = node.getBoundingClientRect();
+        return { background: style.backgroundColor, radius: parseFloat(style.borderBottomLeftRadius), width: box.width, height: box.height };
+      }),
+      headings: [...document.querySelectorAll('h4[data-conversation-role]')].map(node => {
+        const box = node.getBoundingClientRect();
+        return { width: box.width, height: box.height };
+      }),
+    };
+  });
+  expect(rendering.identical, 'Theme must retain both real Work message containers').toBe(true);
+  for (const bubble of rendering.bubbles) {
+    expect(bubble.background).not.toBe('rgba(0, 0, 0, 0)');
+    expect(bubble.radius).toBeGreaterThan(0);
+    expect(bubble.width).toBeGreaterThan(40);
+    expect(bubble.height).toBeGreaterThan(20);
+  }
+  expect(rendering.bubbles[0].background).not.toBe(rendering.bubbles[1].background);
+  for (const heading of rendering.headings) {
+    expect(heading.width).toBeLessThanOrEqual(1);
+    expect(heading.height).toBeLessThanOrEqual(1);
+  }
+  const preview = await page.locator('a[href="/c/fixture-alpha"]').getAttribute('data-cv-preview');
+  expect(preview).toContain('Sim. Primeiro confirme');
+  expect(preview).not.toContain('O ChatGPT disse');
+  await expectNoHorizontalPageOverflow(page);
+});
+
+test('current Work virtualized turns grow with streamed content while retaining the native history prefix', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await loadFixture(page, 'work-thread');
+  const geometry = () => page.evaluate(() => {
+    const rect = node => {
+      const box = node.getBoundingClientRect();
+      return { top: box.top, bottom: box.bottom, height: box.height };
+    };
+    return {
+      prefix: getComputedStyle(document.querySelector('.current-virtual-window')).marginTop,
+      totalStyle: document.querySelector('.current-virtual-space').getAttribute('style'),
+      turns: [...document.querySelectorAll('[data-virtualized-turn]')].map(turn => ({
+        ...rect(turn),
+        user: rect(turn.querySelector('[data-user-message-bubble]')),
+        assistant: rect(turn.querySelector('[data-chatgpt-assistant-response]')),
+      })),
+    };
+  });
+  const before = await geometry();
+  await page.evaluate(() => {
+    const paragraph = document.querySelector('[data-chatgpt-assistant-response] p');
+    window.fixture.workStream = { paragraph, text: paragraph.firstChild, clicks: 0 };
+    paragraph.addEventListener('click', () => { window.fixture.workStream.clicks += 1; });
+    window.fixture.workStream.text.appendData(' Cada etapa pode ser revisada com um exemplo pequeno e verificável.'.repeat(12));
+  });
+  await expect.poll(async () => (await geometry()).turns[0].height - before.turns[0].height).toBeGreaterThan(60);
+  const after = await geometry();
+  expect(after.prefix, 'The prefix represents unmounted older messages').toBe('180px');
+  expect(after.totalStyle, 'Only mounted turns may be resized by the theme').toBe(before.totalStyle);
+  for (const turn of after.turns) {
+    expect(turn.user.top).toBeGreaterThanOrEqual(turn.top - 1);
+    expect(turn.assistant.top).toBeGreaterThanOrEqual(turn.user.bottom);
+    expect(turn.assistant.bottom).toBeLessThanOrEqual(turn.bottom + 1);
+  }
+  expect(after.turns[1].top).toBeGreaterThanOrEqual(after.turns[0].bottom);
+  expect(await page.evaluate(() => window.fixture.workStream.paragraph.firstChild === window.fixture.workStream.text)).toBe(true);
+  // The original listener also survives, independent of scroll visibility.
+  await page.evaluate(() => window.fixture.workStream.paragraph.click());
+  expect(await page.evaluate(() => window.fixture.workStream.clicks)).toBe(1);
+  await expectNoHorizontalPageOverflow(page);
+});
+
+test('current Work sidebar expands every fixed wrapper and keeps history plus real project controls searchable', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await loadFixture(page, 'work-thread');
+  const aside = await page.locator('aside').boundingBox();
+  const widths = await page.locator('[data-cv-sidebar-shell]').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width));
+  expect(widths).toHaveLength(2);
+  for (const width of widths) {
+    expect(width, 'A nested native 340px width must not clip the expanded sidebar').toBeGreaterThan(400);
+    expect(Math.abs(width - aside.width)).toBeLessThanOrEqual(2);
+  }
+  await expect(page.locator('[data-sidebar-wordmark]')).toBeHidden();
+  await expect(page.locator('[data-slate-sidebar-content]')).toBeVisible();
+  await expect(page.locator('a[href="/c/fixture-alpha"]')).toBeVisible();
+  await expect(page.locator('[data-app-action-sidebar-scroll]')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Configurações da conta', exact: true })).toBeVisible();
+  const project = page.locator('[data-app-action-sidebar-project-row]');
+  await expect(project).toHaveAttribute('role', 'button');
+  await expect(project.locator('[data-marquee-text]')).toHaveAttribute('data-cv-chat-link', '');
+  await expect(project).toHaveAttribute('data-cv-initial', 'P');
+  await expect(project.locator('button')).not.toHaveAttribute('data-cv-chat-link', /.*/);
+  const search = page.getByRole('searchbox', { name: 'Search or start a new chat' });
+  await search.fill('PROJETO EXEMPLO');
+  await expect(project).toBeVisible();
+  await expect(page.locator('a[href="/c/fixture-alpha"]')).toBeHidden();
+  await search.fill('abrir opções');
+  await expect(project).toBeHidden();
+  await search.fill('');
+  await page.locator('.cv-filters').getByRole('button', { name: 'Projects', exact: true }).click();
+  await expect(project).toBeVisible();
+  await expect(page.locator('[data-app-action-sidebar-thread-row]')).toBeHidden();
+  await preferences(page, { enabled: false });
+  await expect(page.locator('[data-sidebar-wordmark]')).toBeVisible();
+  await expect(page.locator('a[href="/c/fixture-alpha"]')).toBeVisible();
+  await expect(page.locator('[data-app-action-sidebar-thread-row]')).toBeVisible();
+  await expect(project.locator('[data-cv-chat-link]')).toHaveCount(0);
+  expect(await page.locator('.current-sidebar-width').evaluate(node => node.getBoundingClientRect().width)).toBe(340);
+});
+
+for (const width of [1366, 390]) {
+  test(`current Work footer at ${width}px aligns with the conversation and preserves the active question and composer`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await loadFixture(page, 'work-thread');
+    const layout = await page.evaluate(() => {
+      const rect = selector => {
+        const box = document.querySelector(selector).getBoundingClientRect();
+        return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height };
+      };
+      return {
+        main: rect('main'), header: rect('.cv-chat-header'), scroll: rect('[data-app-action-timeline-scroll]'),
+        footer: rect('[data-thread-scroll-footer]'), form: rect('form[data-chatgpt-composer]'),
+        question: rect('[data-composer-request-card]'), input: rect('[data-composer-input]'),
+        leading: rect('[data-composer-leading-controls]'), trailing: rect('[data-composer-trailing-controls]'),
+        x: getComputedStyle(document.querySelector('[data-request-input-activity-root]')).getPropertyValue('--thread-content-x').trim(),
+      };
+    });
+    expect(layout.x).toBe('0px');
+    expect(Math.abs(layout.footer.left - layout.main.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(layout.footer.right - layout.main.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(layout.scroll.top - layout.header.bottom)).toBeLessThanOrEqual(2);
+    expect(layout.form.width).toBeGreaterThan(layout.main.width * .86);
+    expect(layout.form.bottom).toBeLessThanOrEqual(900);
+    expect(900 - layout.form.bottom).toBeLessThanOrEqual(20);
+    expect(layout.question.top).toBeGreaterThan(layout.header.bottom);
+    expect(layout.question.bottom).toBeLessThanOrEqual(layout.form.top);
+    const commonRowHeight = Math.min(layout.input.bottom, layout.leading.bottom, layout.trailing.bottom) -
+      Math.max(layout.input.top, layout.leading.top, layout.trailing.top);
+    expect(commonRowHeight).toBeGreaterThan(14);
+
+    const question = page.getByRole('textbox', { name: 'Resposta à pergunta', exact: true });
+    await expect(question).toBeVisible();
+    await expect(question).not.toHaveAttribute('data-cv-editor', /.*/);
+    const editor = page.locator('[data-composer-markdown]');
+    await editor.fill('Rascunho preservado durante a resposta à pergunta.');
+    await question.fill('Quero revisar a estrutura.');
+    await page.locator('[data-request-input-submit]').click();
+    expect(await page.evaluate(() => window.fixture.requestSends)).toBe(1);
+    await expect(editor).toHaveText('Rascunho preservado durante a resposta à pergunta.');
+    await page.locator('form[data-chatgpt-composer] button[type="submit"]').click();
+    expect(await page.evaluate(() => window.fixture.lastMessage)).toBe('Rascunho preservado durante a resposta à pergunta.');
+    expect(await page.evaluate(() => window.fixture.editor === document.querySelector('[data-cv-editor]') &&
+      window.fixture.form === document.querySelector('[data-cv-composer]'))).toBe(true);
+    await expect(page.locator('[data-summary-panel-variant="summary"]')).toBeHidden();
+    await expect(page.locator('.current-disclaimer')).toBeHidden();
+    await expect(page.locator('[data-request-input-activity-root]')).not.toHaveAttribute('data-cv-native-disclaimer', /.*/);
+    await expectNoHorizontalPageOverflow(page);
+    await page.screenshot({ path: testInfo.outputPath(`work-thread-${width}.png`), fullPage: true, caret: 'initial' });
+    await preferences(page, { nativeControls: true });
+    await expect(page.locator('[data-summary-panel-variant="summary"]')).toBeVisible();
+    await expect(page.locator('.current-disclaimer')).toBeVisible();
+    await expect(question).toBeVisible();
+  });
+}
