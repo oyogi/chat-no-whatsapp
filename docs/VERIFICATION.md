@@ -1,140 +1,113 @@
-# Validação da versão 0.6.0
+# Validação da versão 0.7.0
 
-Data: **2026-12-06**, America/Sao_Paulo. Ambiente: Linux, Node.js 24.22.3, Python 3.12.
+Data: **2026-12-07**, America/Sao_Paulo. Ambiente local: Linux, Node.js 24.22.3 e Python 3.12.
 
-## Resultados executados
+## Resultados e escopo
 
-Os gates locais abaixo identificam o que já foi executado sobre a versão 0.6.0 e o que permanece pendente. A aceitação manual em uma sessão real e a execução remota do CI permanecem separadas desses resultados.
+A tabela registra as verificações executadas e o alcance de cada camada. Testes com fixtures, replay de HTML e o XPI instalado em perfil descartável não comprovam integração com uma conta real do ChatGPT.
 
 | Verificação | Resultado | Escopo |
 | --- | --- | --- |
-| `npm run check`: unidade e contratos | 34 testes aprovados | Preferências, gravações concorrentes, manifesto, pacote, metadados originais, acesso limitado a props/Fiber e identidades decorativas. |
-| `npm run check`: Mozilla web-ext 10.9.0 | 0 erros, 0 avisos, 0 notices | Manifesto e arquivos distribuídos. |
-| Integração em Chromium: conteúdo e metadados | 43 cenários aprovados: 42 de conteúdo e 1 de metadados | Fixtures dos layouts clássico, Work inicial e Work atual, metadados, estados nativos, geometria e restauração; APIs de extensão simuladas. |
-| Popup em Chromium | 5 cenários aprovados nesta versão | Carregamento, gravações concorrentes, propagação e recuperação de falhas com APIs simuladas. |
-| XPI final em Firefox 161.0.1 | 24 verificações aprovadas | Pacote intacto, perfil descartável, APIs reais de extensão e respostas sintéticas via WebDriver BiDi. |
-| Replay do HTML fornecido — versão 0.6 | 0 px de overflow nas larguras de 1477, 1366 e 390 px; wordmark e SVG selecionado medidos | HTML e CSS locais, sem execução da aplicação; medidas atuais detalhadas abaixo. |
-| Auditoria dos metadados originais — referência anterior | 14/14 conversas nos dois snapshots; 0 horários de mensagem no HTML salvo | Auditoria registrada na 0.5, sem executar scripts da aplicação nem fazer requisições; não é uma nova medição da 0.6. |
-| Replay do HTML fornecido — referência anterior | 17 fotos locais, 14 horários laterais originais, 0 horários de mensagem exibidos e 2 superfícies de atividade opacas | Registro visual da 0.5 com 23 arquivos CSS locais, detalhado abaixo como referência histórica. |
-| Conteúdo do pacote final | 23 arquivos; todos iguais aos respectivos arquivos-fonte, byte a byte | ZIP e XPI idênticos, com manifesto na raiz, recursos locais e documentos de distribuição. |
+| Unidade e contratos: `npm run check` | 38 testes aprovados | Preferências, concorrência, manifesto, pacote, metadados originais e identidades decorativas. |
+| Mozilla web-ext | 0 erros, 0 avisos e 0 notices | Validação estática do manifesto e arquivos distribuídos. |
+| Chromium integrado | 64/65 na rodada; caso restante corrigido e aprovado isoladamente, 1/1 | 59 de conteúdo, 1 de metadados e 5 de popup; APIs de extensão simuladas. |
+| XPI intacto em Firefox 161.0.1 | 30/30 verificações aprovadas | Perfil descartável, APIs reais de extensão e respostas sintéticas via WebDriver BiDi. |
+| GitHub Actions | Consultar a execução e o SHA no [workflow](https://github.com/oyogi/chat-no-whatsapp/actions/workflows/ci.yml) do commit publicado | Matriz configurada com 130 cenários em Chromium/Firefox, além de unidade, lint e build. Este registro local não declara seu resultado remoto. |
+| Replay de diagnóstico 0.7 | 0 overflow e 0 erros JavaScript em 1477, 1366 e 390 px | HTML/CSS locais, scripts da aplicação inertes; medidas abaixo. |
+| Pacote final | 23 arquivos, iguais às fontes byte a byte; ZIP/XPI idênticos | Manifesto na raiz, recursos locais e documentos de distribuição. |
+| Sessão real / instalação assinada | Não testadas | Recursos autenticados, virtualização de produção, permissões e persistência após reinício. |
 
-A rodada integrada de Chromium aprovou **48 casos em 20,1 s**: 42 de conteúdo, 1 de metadados e 5 de popup. A matriz configurada no CI contém esses 48 casos em Chromium e Firefox: **96 casos previstos**. A execução remota da 0.6.0 ainda não foi conferida no commit publicado; essa configuração não constitui um resultado aprovado. O projeto Firefox do Playwright **não foi executado localmente**. O harness nativo separado valida o XPI instalado; nenhuma dessas etapas comprova aceitação em uma conta real.
+A rodada Chromium teve um assert antigo que comparava todo o texto do link lateral, agora também contendo a prévia. O assert foi limitado ao título nativo, mantendo as verificações de filtragem por `characterData` e `textContent`; sua reexecução passou. Isso não é apresentado como uma nova rodada única de 65/65.
 
-## Metadados originais e horários ausentes
+O projeto Firefox do Playwright não foi executado localmente. O harness nativo instala o pacote de distribuição sem mudar o manifesto, o ID ou as permissões; ele é uma camada diferente dos testes Playwright. Os resultados remotos devem ser associados ao SHA final do commit publicado.
 
-Desde a versão 0.5.0 não há horário de primeira exibição. Um horário só aparece quando existe metadado original identificável no DOM ou nos dados de hidratação já presentes na página. O indexador interpreta dados estruturados e os argumentos literais do fluxo de hidratação; não avalia JavaScript, não consulta endpoints e não persiste um histórico de horários.
+## Correção da perda intermitente do tema
 
-Na 0.6, um fallback limitado também consulta metadados de props/Fiber acessíveis a partir do próprio nó da mensagem, incluindo o wrapper de página do Firefox quando disponível. Exige ID exato, evita getters e estados globais e não usa o horário da conversa como se fosse o da mensagem. Uma nova tentativa limitada após atualizações nativas de texto permite encontrar metadados anexados depois; ela é cancelada ao desativar ou mudar de rota. Os testes usam objetos sintéticos e não executam o React de produção.
+Sete regressões de lifecycle foram executadas contra a versão 0.6 imutável e falharam nos pontos esperados: editor que se torna reconhecível só por atributo, intervalo sem editor durante remontagem, troca de body e remoção de controles ou marcadores do tema. As mesmas sete passaram após a correção. Um oitavo caso confirmou a rota Work `/local/`, a restauração na autenticação e a reativação ao voltar. Esses resultados focados documentam a causa e a correção; o gate integrado final permanece identificado separadamente na tabela.
 
-A auditoria de referência dos dois arquivos fornecidos, registrada na 0.5, encontrou **14 identidades de conversas visíveis e 14 horários originais correspondentes em cada snapshot**. No HTML salvo da conversa havia quatro balões montados e oito identidades nativas candidatas de mensagem, mas **nenhum horário original de mensagem correspondente**. Esse arquivo não conserva as propriedades React que existem somente na memória da página ativa. O teste registrou zero scripts executados e zero requisições. Cem consultas repetidas aos dados inalterados não sinalizaram alterações falsas.
+A observação agora acompanha a superfície do documento e atributos de prontidão. Uma conversa já reconhecida pode manter o tema durante uma lacuna de remontagem; os elementos próprios removidos são reconstruídos sem substituir o editor nativo. Os cenários verificam rascunho, identidade do nó, handler de envio, foco, ausência de duplicação e estabilidade depois da recuperação. A desativação explícita e as rotas de autenticação têm prioridade sobre esse reparo.
 
-O horário lateral representa a atualização original da conversa, ou sua criação quando não há atualização disponível. Ele não é reutilizado como horário de envio das mensagens. Datas citadas em texto, Markdown ou código também não se tornam metadados de envio. Sem um horário de mensagem verificável, o elemento de horário fica oculto; o assistente não reserva espaço para metadados inexistentes. Os sinais decorativos do balão de usuário permanecem sem afirmar entrega ou leitura reais.
+A troca somente do editor dentro do mesmo formulário também possui regressão: o seletor de emoji deve passar a usar o novo nó, manter cursor/desfazer e deixar o rascunho do editor antigo inalterado.
 
-As datas ISO das fixtures são sintéticas e identificadas como tal. Elas verificam precedência, mapeamento por identidade e comportamento diante de dados ausentes, malformados ou ambíguos; não comprovam disponibilidade desses dados em todas as páginas do ChatGPT.
+## Estados e ações da conversa
 
-## Replay visual da versão 0.6.0
+A lista usa texto estático semibold “digitando…” a partir de processamento nativo, com o cabeçalho seguindo a conversa selecionada. O agendamento original aparece como relógio sobre o avatar. Contagens explícitas de não lidas, marcadores sem número e zeros nativos são tratados separadamente; o zero original elimina qualquer fallback local.
 
-O replay atual usou o HTML e os CSS fornecidos, mantendo dados de hidratação como texto inerte e executando somente a extensão. Foram medidas as janelas de **1477 × 743 px** no tema escuro, **1366 × 768 px** no claro e **390 × 844 px** no escuro, todas sem overflow horizontal. A barra lateral fica recolhida na janela estreita.
+Quando não há contagem nativa, uma conclusão de processamento observada enquanto a conversa não está sendo vista pode acrescentar atividade em memória. A regressão cobre duas conclusões, leitura da resposta recente, cancelamento de remontagem transitória do spinner e ausência de atividade artificial em carga inicial, renomeação ou mudança de data. Navegar para outra conversa cancela uma conclusão inferida do botão global Parar, mesmo se já estava no debounce; a conclusão de um indicador nativo da própria linha continua válida. Apenas as quatro preferências continuam no armazenamento. Os checks da prévia são decorativos e não afirmam entrega ou leitura por outra pessoa.
 
-| Elemento | Medida atual em pixels CSS |
+Menus por mensagem mantêm a associação entre o corpo e seus controles originais, inclusive quando usuário e assistente compartilham um turno virtualizado. Os testes verificam callbacks separados, ação desabilitada, item posterior ao primeiro, retorno de foco e um popup nativo dentro da actionbar. Um problema de foco que removia o menu antes do clique foi reproduzido com zero chamadas ao handler e corrigido. Controles sem rótulo permanecem acessíveis na barra nativa. Se o React substitui um botão enquanto o menu está aberto, a opção resolve novamente o controle atual; o handler desconectado não é acionado.
+
+A superfície do popup é medida junto com seus filhos: fundo, padding, dimensões e opacidade devem permanecer originais. A geometria temática verifica envio sem recorte, tinta SVG contida no viewBox, controles de 40 px junto à base no compositor multilinha, destaques verdes fora de popups, divisão lateral única e o botão nativo de ir à última mensagem com handler e visibilidade preservados. A seta de menu pode encobrir o horário no hover sem deslocá-lo: o teste espera o fim da transição e confirma fundo opaco igual ao balão, camada superior, retângulos/texto inalterados e horário visível ao fechar.
+
+## Metadados originais e calendário
+
+Não há substituição de horário desconhecido pela hora atual ou pela primeira exibição. Datas de conversas podem vir de atributos semânticos ou de dados de hidratação já incorporados à página. O indexador lê dados e argumentos literais inertemente: não avalia scripts, não consulta endpoints e não grava histórico.
+
+O fallback de mensagem consulta estruturas locais de props/Fiber acessíveis a partir do próprio elemento, incluindo o wrapper de página do Firefox quando disponível. Ele exige correspondência de identidade, tem limites de leitura e evita getters e estados globais. Uma tentativa posterior limitada pode encontrar metadados anexados depois de uma atualização nativa de texto; é cancelada ao desativar ou mudar de rota.
+
+A data lateral representa a atualização original da conversa, ou sua criação quando não há atualização disponível. Seu rótulo segue o calendário local: horário de hoje, ontem, dia recente da semana ou data completa. A fixture usa um relógio controlado e America/Sao_Paulo para verificar a virada de dia sem alterar o ISO original. Horários de mensagens continuam horários de envio; a data da conversa e datas citadas em texto, Markdown ou código não viram metadados de mensagem.
+
+A auditoria dos arquivos fornecidos, registrada na 0.5, encontrou **14/14 identidades e horários originais de conversas em cada snapshot**, mas nenhum horário original correspondente às quatro mensagens montadas do HTML salvo. Esse arquivo não conserva props React existentes só na memória da aplicação ativa. A auditoria não executou scripts nem fez requisições. Os testes sintéticos demonstram o tratamento de metadados disponíveis; não garantem que toda página ou conta os forneça.
+
+## Replay visual de diagnóstico 0.7
+
+Os replays usaram os HTML/CSS fornecidos com scripts da aplicação inertes e executaram somente a extensão. As janelas de **1477 px escura**, **1366 px clara** e **390 px escura** registraram zero overflow horizontal e zero erros JavaScript. A barra lateral fica recolhida na janela estreita.
+
+| Elemento | Medição observada |
 | --- | --- |
-| Wordmark | 104 × 28 px. |
-| SVG selecionado no rail | 24 × 24 px, dentro do botão de 40 × 40 px; erro de centralização de 0 px em ambos os eixos. |
-| Busca | 40 px de altura; fundo branco a 10% no escuro e preto a 5% no claro. |
-| Filtros | Peso 600, fonte de 14 px / 20 px e tracking de 0,16 px. |
-| Projeto | Área de 49 px, foto de 31 px e badge de 37 px deslocado 14 px. |
-| Estado nativo | “digitando…” na linha e no cabeçalho selecionado; spinner original oculto. Relógio de 20 px, com 9 px entre ele e o horário original. |
-| Compositor | 52 px de altura nas três larguras. |
+| Header em 1477 px | Início em x507,09375; pesquisa em x1365 e menu em x1421. |
+| Estado da lista | 14 controles de pin ocultos; 16 prévias; nenhum grupo de pontos animados. |
+| Agendamento | Clock de 24 × 24 px, SVG de 20 × 20 px; 14 rótulos laterais de data couberam. |
+| Mensagens | Três grupos de ações recolhidos e três chevrons de 28 × 26 px. |
+| Menu por mensagem | Portal fixo de 220 × 134 px preservado nas três larguras. |
+| Envio | Controle de 40 px, folga de 6 px e rodapé sem recorte por overflow. |
+| Ir à última mensagem | Controle de 40 px; afastamento de 32 px da área principal no desktop e 28 px na janela estreita, incluindo o dock de 12 px. |
+| Popups nativos | Superfícies e filhos preservados nas sondas desktop, compositor e ações. No rail estreito, a geometria de um controle originalmente não renderizado não é comparável; cores/filhos foram avaliados separadamente. |
 
-O replay preserva os sinais presentes na captura; não comprova transições da aplicação ativa. As transições, hover, reciclagem de nós e restauração foram exercitadas separadamente pelas fixtures e pelo harness.
+O CSS desses replays tinha SHA256 `848e8754a6daa684c688c65603c8564c4e6a9c64dd03a241bdff4a2f1bec6f9c`. A correção final do scroll foi sondada separadamente com CSS `af40086c76bd47db3950152abdccbd1f2db20d13dbc15c5608773aaecdc8812c`: SVG centralizado nos dois eixos, wrapper e estado de loading preservados, e outerHTML original idêntico após desativar, sem marcadores ou elementos próprios restantes. A máscara final também recebeu sonda em claro e escuro após a transição: o gradiente cobre a pequena fresta do canto arredondado, sem mudar texto ou retângulos. O CSS final tem SHA256 `d0e067c9bd507769ac4b90e88906de15ff70e9bb0f3a755f46626bb2fa44a225`. Esses hashes identificam os diagnósticos; o teste do pacote intacto é registrado separadamente. Replays não executam transições React, carregamento de histórico, ferramentas ou medições futuras do virtualizador.
 
-As prévias públicas da conversa usam dados fictícios, viewport de **1440 × 725 pixels CSS** e captura a **4/3×**. Os arquivos [escuro](screenshots/demo-dark.png), [claro](screenshots/demo-light.png), [compositor multilinha](screenshots/composer-multiline-dark.png) e [página inicial](screenshots/home-dark.png) estão em `docs/screenshots/`; nenhuma captura privada integra essas imagens.
+As medidas históricas da 0.5 e da 0.6 não são reapresentadas como gates desta versão. Permanecem como referência para wordmark, rail, compositor e disponibilidade de horários. Capturas privadas não integram as prévias públicas. As cinco imagens finais em `docs/screenshots/` usam fixtures fictícias: `demo-dark.png`, `demo-light.png`, `home-dark.png`, `composer-multiline-dark.png` e `message-menu-dark.png`.
 
-## Replay visual de referência da versão 0.5.0
+## Pacote e reprodução
 
-As medidas desta seção pertencem ao replay da 0.5.0 e não são reapresentadas como um gate novo da 0.6. O replay aplicou apenas o código da extensão ao HTML fornecido, usando os 23 arquivos CSS locais. Os scripts executáveis da aplicação foram removidos. Os trechos de hidratação necessários à leitura dos horários foram mantidos com um tipo de script inerte, para que fossem lidos como texto sem execução. As requisições da página foram restritas aos arquivos locais autorizados.
+- Arquivo: `chat-no-whatsapp-0.7.0.xpi`, não assinado.
+- Tamanho: **3.332.642 bytes**, com **23 arquivos**; o ZIP tem os mesmos bytes.
+- SHA256: `1af223f49f5bb3a41bced862d17d0681e1902c2dc35d5c81ca0aeb308e97562a`.
+- Identificador Gecko: **`chat-no-whatsapp@oyogi`**, estável.
+- Repositório público: [oyogi/chat-no-whatsapp](https://github.com/oyogi/chat-no-whatsapp), com licença de código MIT e exclusões documentadas dos ativos de terceiros.
 
-A medição principal usou **1477 × 743 pixels CSS**, com fator de captura 1,3, para comparar a referência de aproximadamente 1920 pixels físicos. As medidas abaixo são em pixels CSS; zoom e escala da captura não devem ser confundidos com dimensões de layout.
+O relatório `test-results/firefox-v070-final/report.json` registra **30/30 aprovações**, Firefox **161.0.1** e **`manifest_modified: false`**. As APIs de popup/armazenamento são reais, e as respostas de página são fixtures interceptadas por BiDi. A janela estreita efetiva mediu **500 × 758 pixels CSS**, separadamente do replay de 390 px. Todos os 23 arquivos do pacote foram comparados com as fontes e são idênticos byte a byte.
 
-| Elemento | Medição do replay |
+Os registros locais de diagnóstico não são versionados:
+
+| Registro | Local |
 | --- | --- |
-| Rail lateral | 64 px; oito controles com erro de centralização horizontal de 0 px. |
-| Controles e ícones | Botões de 40 × 40 px e SVGs de 24 × 24 px; primeiro controle em x12/y10. |
-| Linhas da lista | Altura de 72 px, margem lateral de 10 px e raio de 12 px. |
-| Linha selecionada | Branco a 10% sobre `#161717`, aproximadamente `#2d2e2e`. |
-| Avatares | 48 × 48 px na lista e 40 × 40 px no cabeçalho; 17 imagens decorativas locais. |
-| Compositor de uma linha | 52 px de altura, raio de 26 px e afastamento de 12 px da área principal. |
-| Compositor com quatro parágrafos | 100,1875 px de altura; editor com 88,1875 px, fonte de 15 px e entrelinha de 22,05 px. |
-| Alinhamento multilinha | Editor e grupos de controles terminam em y725; os controles permanecem junto à base. |
-| Mensagens e atividade | Fonte de 14,2 px / 19 px e duas superfícies de atividade com fundo opaco `#242626`. |
-| Página | 0 px de overflow horizontal e 0 erros JavaScript. |
-
-A caixa nativa do editor continha uma altura fixa de linha única. O tema permite que o `contenteditable` e seu wrapper semântico cresçam com o conteúdo, mantendo os nós, a seleção e os listeners. A geometria foi observada com quatro parágrafos inseridos no DOM inerte; isso não executa nem valida o ciclo React da aplicação.
-
-Na largura de **390 px**, o replay também registrou zero overflow. A margem lateral nativa de −8 px no input-cell foi neutralizada: o grupo inicial termina em x98, o editor ocupa x102–280 e o grupo final começa em x284, mantendo 4 px de separação em cada lado. O fundo dos grupos de controles permanece transparente. O compositor cresce com as linhas e mantém os ícones alinhados à base.
-
-A referência anterior usou 18 ícones; a 0.6 contém **20 vetores documentados**, incluindo o wordmark e o símbolo de grupo. São SVGs locais construídos com elementos e atributos permitidos. As formas foram extraídas das referências fornecidas; nenhum script do WhatsApp, foto pessoal ou texto de conversa foi incluído no catálogo. A proveniência e a situação dos ativos estão em [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
-
-## Regressões cobertas pelas fixtures
-
-A fixture independente `tests/fixtures/work-thread.html` mantém os wrappers laterais de 340 px, o deslocamento nativo da conversa e do rodapé, o compositor absoluto e os dois papéis dentro de cada turno virtualizado. Os balões visíveis usam `data-user-message-bubble` e `data-chatgpt-assistant-response`; os títulos `h4` destinados a leitores de tela continuam separados dos corpos das mensagens.
-
-Os cenários exercitam crescimento de texto sem substituição dos nós, espaçadores de histórico preservados, ausência de sobreposição entre turnos montados, cartão ativo de pergunta, rascunho e envio nativo. O ramo de atividade Work tem uma superfície própria antes da resposta final e mantém ações nativas. Após desativar, a fixture verifica diretamente o listener da atividade, pois não executa as medições do virtualizador de produção.
-
-Os menus do aplicativo e da conversa continuam distintos. Na 0.6, os atalhos reproduzem apenas a geometria SVG permitida do controle nativo; quando ela não existe, usam fallback semântico ou nenhum ícone, sem transformar tudo em um balão. As opções da seção de projetos foram incluídas. As ações continuam delegando aos controles originais, com popups e diálogos nativos. Um controle oculto pode receber temporariamente uma âncora mensurável para abrir seu menu em uma posição utilizável, sem ser clonado ou movido. A busca do cabeçalho percorre mensagens carregadas da conversa; o filtro lateral continua atuando nos títulos carregados da lista.
-
-Os novos cenários medem o wordmark de 104 × 28 px, a superfície da busca, peso 600 dos filtros e a centralização do SVG visível dentro do botão selecionado. Projetos exibem foto e símbolo de grupo em duas camadas sobrepostas e mantêm o mesmo handler de navegação. Um popup nativo preserva seu fundo e listener originais.
-
-Um status nativo `Processando` liga e desliga o indicador de três pontos; o cabeçalho acompanha somente a conversa selecionada. O relógio de agendamento fica abaixo do horário original e separado do menu no hover. A regressão remove e reinsere o mesmo spinner antes de desativar, confirmando a restauração de seus atributos. A limpeza agora restaura atributos e remove nós próprios antes de descartar o tracking de subárvores desconectadas.
-
-As regressões também abrangem avatares sem reutilização entre as conversas carregadas, horários originais e ausentes, emoji com seleção/cursor/desfazer, proxy de voz quando disponível, ditado e restauração de Enviar/Parar após remontagem de SVGs. A geometria do rail e do compositor multilinha possui cenário específico. Os resultados de aprovação pertencem aos gates executados e registrados na tabela inicial, não à mera existência desses casos.
-
-Enquanto o tema está ativo em uma página reconhecida, a aba usa **WhatsApp** e o favicon local. A restauração deve recuperar o título e o ícone nativos mais recentes, inclusive após navegação SPA; o endereço continua sendo `chatgpt.com`.
-
-## Pacote e identidade estável
-
-- Arquivo: `chat-no-whatsapp-0.6.0.xpi`, não assinado.
-- Tamanho: **3.325.379 bytes**, com **23 arquivos**; o ZIP tem os mesmos bytes do XPI.
-- SHA256: `b85991f342aa21061def2aa8dccff4603ff3381acf858eb2b951c3fc0c346dd4`.
-- Identificador Gecko: **`chat-no-whatsapp@oyogi`**, igual ao da versão 0.5.0.
-- Repositório público: [oyogi/chat-no-whatsapp](https://github.com/oyogi/chat-no-whatsapp).
-
-O relatório nativo registra **`manifest_modified: false`** e **24/24 verificações aprovadas** em Firefox 161.0.1. Inclui acesso a metadados pelo content script isolado, props/Fiber, typing, wordmark e avatar de projeto, além dos cenários anteriores. O manifesto, o ID e as permissões do XPI permaneceram intactos. A janela estreita efetivamente medida foi de **500 × 758 pixels CSS**; esse resultado é distinto do replay de 390 px.
-
-O identificador anterior, `chatveil@oyogi`, pertence à identidade usada até a 0.4. A 0.6 mantém o ID e o formato de preferências da 0.5; não migra automaticamente dados da identidade antiga. Desative ou remova aquela instalação antiga antes de testar, evitando dois temas simultâneos.
-
-## Registros locais e reprodução
-
-Os registros de diagnóstico abaixo não são versionados. Capturas do HTML real contêm material privado e não são imagens públicas da extensão.
-
-| Registro | Local de diagnóstico |
-| --- | --- |
-| HTML e CSS reais do ChatGPT | `analysis/chatgpt-current/`, fora do repositório. |
-| Nova referência de HTML e CSS do WhatsApp | `analysis/whatsapp-reference-v5/`, fora do repositório. |
-| Auditoria de correspondência de horários | `analysis/original-metadata-audit.json`, fora do repositório; somente contagens e métricas. |
-| Replay 0.6: escuro, claro e estreito | `test-results/v6-css-actual/`, `v6-css-actual-1366/` e `v6-css-actual-390/`; cada um contém `geometry.json` e `metrics.json`. |
-| Replay histórico 0.5: principal | `test-results/v5-css-actual/geometry.json` e `metrics.json`. |
-| Replay histórico 0.5: 390 px | `test-results/v5-css-actual-390/geometry.json` e `metrics.json`. |
-| Casos focados 0.6 | `test-results/content-v060-focused/`; o caso de restauração foi corrigido e reexecutado no registro seguinte. |
-| Rerun de typing e restauração: 4/4 | `test-results/content-v060-restore/`. |
-| Rodada final Chromium: 48/48 | `test-results/chromium-v060-final/`. |
-| XPI final em Firefox: 24/24 | `test-results/firefox-v060-final/report.json`. |
+| Baseline 0.6: sete falhas de lifecycle | `browser-runtime/audit-lifecycle-v06/test-results/lifecycle-baseline/`, fora do repositório. |
+| Lifecycle corrigido: sete casos e rota Work | `test-results/lifecycle-v070-first/` e `lifecycle-v070-routes/`. |
+| Estados laterais e calendário | `test-results/sidebar-v070-first/` e `unread-v070-final/`. |
+| Menu por mensagem: reprodução e correção | `test-results/message-menu-v070-diagnosis/` e `message-menu-v070-fix/`. |
+| Ação nativa substituída e navegação durante Stop | `test-results/native-remount-v070-final/`. |
+| Scroll final isolado | `test-results/v7-scroll-final/restoration.json`. |
+| Geometria e editor | `test-results/interactions-v070-first/`; o caso de menu dessa rodada foi corrigido e reexecutado separadamente. |
+| Replay 0.7 | `test-results/v7-css-actual/`, `v7-css-actual-1366/` e `v7-css-actual-390/`. |
+| Rodada Chromium e correção do assert do título | `test-results/chromium-v070-final/` e `title-filter-v070-final/`. |
+| Máscara opaca e callbacks do menu: 1/1 | `test-results/message-mask-v070-final/`. |
+| XPI final intacto: 30/30 | `test-results/firefox-v070-final/report.json`. |
+| Referências privadas | `analysis/chatgpt-current/` e `analysis/whatsapp-reference-v5/`, fora do repositório. |
 
 ```bash
 npm ci
 npm run check
-npx playwright install chromium
-npx playwright test tests/content.spec.cjs --project=chromium
-npx playwright test tests/popup.spec.cjs --project=chromium
+npx playwright install chromium firefox
+npm run test:browser
 npm run build
+python3 tests/firefox-smoke.py --firefox /caminho/firefox --geckodriver /caminho/geckodriver
 ```
 
-O Chromium local pode ser selecionado com `CHATVEIL_CHROMIUM_PATH`. O procedimento do XPI intacto em Firefox está em [TESTING.md](TESTING.md). Os comandos são instruções de reprodução; um comando listado sem resultado não significa execução ou aprovação.
+O procedimento do harness está em [TESTING.md](TESTING.md). Os comandos listados são instruções de reprodução; um comando sem resultado registrado não significa execução ou aprovação.
 
-## Limites e pendências para publicação
+## Pendências de aceitação e distribuição
 
-O replay confirma o layout do snapshot fornecido. Ele não executa React, callbacks de ferramentas, carregamento de histórico ou medições futuras da virtualização. O snapshot conserva a extensão virtualizada antiga em estilos inline; após mudanças tipográficas, a revisão rolou até a última mensagem montada, considerando o rodapé, sem zerar offsets nem alterar o espaçador de histórico na implementação.
+A matriz de sessão real continua pendente, especialmente para histórico longo, remontagens do aplicativo de produção, atividade até a resposta final, menus nativos, anexos, áudio e demais recursos dependentes da conta. O harness Firefox recebe respostas sintéticas e não acessa uma conta autenticada.
 
-A aceitação em uma sessão destinada a testes permanece pendente, especialmente para histórico longo com montagem e desmontagem de turnos, atividade até a resposta final, seletores de modelo, menus nativos por proxy, busca durante streaming, anexos, áudio, ditado e outros estados dependentes da conta. O Firefox nativo do harness usa respostas sintéticas e não uma conta autenticada. As capturas públicas devem conter apenas dados fictícios.
-
-A assinatura da Mozilla, instalação permanente, aceitação da AMO e definição dos canais públicos de suporte e privacidade ainda não foram realizadas. Os direitos dos ativos de terceiros também precisam ser resolvidos antes de distribuir publicamente a extensão; consulte [AMO.md](AMO.md). A disponibilidade do código-fonte e os gates técnicos não substituem esses requisitos.
+Assinatura Mozilla, instalação permanente e publicação na AMO não foram realizadas. As pendências de direitos de ativos, marca e preparação da listagem estão em [AMO.md](AMO.md). Os gates técnicos não substituem essa revisão.

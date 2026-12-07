@@ -2,6 +2,31 @@
 
 Notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.0 — 2026-12-07
+
+Development release; packages remain unsigned and no AMO submission is claimed.
+
+### Fixed
+
+- Kept the theme active while a recognized conversation remounts. Attribute-only editor readiness, replacement of the page body, missing theme markers and removed extension controls now recover without replacing native drafts or handlers. Explicit disable and authentication routes still restore the native page.
+- Kept native `/local/` Work conversations themed during navigation.
+- Reconnected the emoji picker when ChatGPT replaces its editor inside the same form, preserving the new editor's caret and undo behavior.
+- Preserved clicks on later message-menu items when focus moves inside the menu, resolved native action replacements while a menu is open, and preserved the surfaces of native popups inside composer or message controls.
+
+### Changed
+
+- Used static, semibold “typing…” text driven by native processing signals. Scheduled-task clocks now sit on the avatar, clear of dates and hover menus.
+- Added unread badges from native indicators or completed processing observed in the current page session while the conversation is unseen. Native zero counts clear local activity; brief spinner remounts, navigation away from a global Stop signal, initial loading, title changes and date updates do not manufacture unread activity.
+- Added decorative sidebar preview checks and calendar-aware original dates: today's time, yesterday, recent weekday or full date. Missing original timestamps remain hidden.
+- Added per-message chevron menus that invoke the correct original user or assistant actions. Unlabelled native controls remain accessible in their original action bar.
+- Hid the separate pin-on-hover control when the original conversation menu remains available. Refined send-button clearance, green highlights, the header divider and the native scroll-to-latest control without replacing their handlers.
+- Extended original Work message-time lookup while keeping exact identity matching, bounded local reads and no network requests.
+
+### Validation scope
+
+- Added focused regressions for lifecycle recovery, native/local activity state, calendar changes, message-action association, editor remounts, popup preservation and control geometry. Final release results belong in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+- Browser fixtures, inert snapshot replays and the isolated packaged-Firefox probe do not establish compatibility with a live authenticated ChatGPT account. No additional permissions, telemetry or persistent conversation history were introduced.
+
 ## 0.6.0 — 2026-12-06
 
 Development release; packages remain unsigned and no AMO submission is claimed.

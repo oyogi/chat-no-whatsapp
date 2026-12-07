@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes target the current **0.6.x** development line. Version **0.6.0** is an unsigned development release; Mozilla signing and AMO publication remain separate steps. Users should also keep Firefox up to date.
+Security fixes target the current **0.7.x** development line. Version **0.7.0** is an unsigned development release; Mozilla signing and AMO publication remain separate steps. Users should also keep Firefox up to date.
 
 ## Report a vulnerability
 
@@ -23,7 +23,7 @@ There is no stated response-time guarantee or bug bounty program.
 
 ChatNoWhatsapp runs only on `https://chatgpt.com/*` and stores local appearance preferences. It must not add remote code, transmit page data, access credentials, weaken CSP or expand permissions without an explicitly reviewed feature and updated disclosures.
 
-Decorative avatar assignments, processing indicators and native timestamp lookups stay in page memory. They must not create a persistent conversation log or imply that a fictional picture identifies a real contact. Embedded page data must be decoded inertly, with no execution or network requests. Message-element metadata lookup must be bounded, match the exact message ID and avoid getters and global stores. Only original available times may be displayed; missing values must stay hidden. Typing indicators require native activity signals and must not invent unread counts. Attachment and voice/video shortcuts may invoke only available native site actions.
+Decorative avatar assignments, processing indicators, locally observed unread activity and native timestamp lookups stay in page memory. They must not create a persistent conversation log or imply that a fictional picture identifies a real contact. Embedded page data must be decoded inertly, with no execution or network requests. Message-element metadata lookup must be bounded, match the exact message ID and avoid getters and global stores. Only original available times may be displayed; missing values must stay hidden. Typing indicators require native activity signals. Unread counts must come from native metadata or processing completion actually observed while the conversation is unseen; an explicit native zero takes precedence. Initial loading, title/date changes and transient spinner remounts must not create unread activity. Attachment and voice/video shortcuts may invoke only available native site actions.
 
 Native icon copies must contain only allowed SVG geometry, without event handlers, foreign objects or external resources. Keep the original target controls and their popup behavior intact.
 

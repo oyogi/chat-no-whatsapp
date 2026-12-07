@@ -1,6 +1,6 @@
 # Política de privacidade / Privacy policy
 
-Vigência / Effective date: **2026-12-06**. Aplica-se ao / Applies to **ChatNoWhatsapp 0.6.0**.
+Vigência / Effective date: **2026-12-07**. Aplica-se ao / Applies to **ChatNoWhatsapp 0.7.0**.
 
 ## Português
 
@@ -18,7 +18,7 @@ As 16 fotos decorativas foram geradas para o projeto e estão incluídas em um P
 
 Os horários vêm somente de metadados nativos já fornecidos pelo ChatGPT. A extensão pode ler elementos semânticos e dados inertes de hidratação presentes na própria página para localizar datas de criação ou atualização de conversas. Também pode consultar metadados associados ao elemento de uma mensagem, exigindo correspondência exata de seu identificador, com leitura limitada e sem executar getters ou procurar estados globais. Ela não executa esses dados nem consulta uma API para obtê-los. Um horário de mensagem só aparece quando o dado original está disponível. Quando falta informação, o horário fica oculto. A consulta e a associação com os itens visíveis acontecem apenas em memória; nenhum horário é inventado ou persistido.
 
-O indicador “digitando…” acompanha sinais nativos de processamento ou geração, incluindo o estado da conversa selecionada no cabeçalho. Os indicadores de tarefas agendadas continuam sendo os do site; a extensão não cria contagens de mensagens não lidas. Esses estados ficam somente na memória da página.
+O indicador “digitando…” acompanha os sinais nativos de processamento, sem animação. Agendamentos recebem uma marca no avatar. A bolinha de mensagens novas usa o estado e a quantidade expostos pelo site; se a quantidade for desconhecida, mostra apenas um ponto. Na ausência desse estado nativo, pode contar conclusões de processamento observadas enquanto a conversa não estava sendo lida. Essa contagem é mantida somente em memória, desaparece quando a última mensagem fica visível e é descartada ao desativar ou recarregar a página. Carregar o histórico, renomear uma conversa ou alterar sua data não cria uma nova contagem. As marcas duplas dos previews e balões são decorativas, sem afirmar entrega ou leitura por outra pessoa.
 
 O seletor de emojis insere símbolos no editor existente. O clipe e os atalhos condicionais de voz/vídeo acionam controles nativos disponíveis do ChatGPT. Os menus de atalhos podem reproduzir a geometria dos ícones já presentes na página; seus popups e diálogos continuam nativos. A extensão não envia mensagens, anexos, áudio ou vídeo por um serviço próprio.
 
@@ -52,7 +52,7 @@ The 16 decorative photos were generated for the project and are bundled in a loc
 
 Times only come from native metadata already provided by ChatGPT. The extension may read semantic elements and inert hydration data embedded in the page to locate conversation creation or update dates. It may also consult metadata attached to a message element, requiring an exact identifier match through bounded reads without invoking getters or searching global stores. It does not execute that data or call an API to obtain it. A message time only appears when its original value is available. Missing times stay hidden. Lookup and association with visible items happen in memory only; no times are invented or persisted.
 
-The “typing…” indicator follows native processing or generation signals, including the selected conversation's state in the header. Scheduled-task indicators remain the site's own; the extension does not create unread-message counts. These states stay in page memory only.
+The “typing…” indicator follows native processing signals without animation. Scheduled conversations receive an avatar badge. New-message badges use the state and count exposed by the site; an unknown count appears as a dot. When no native unread state exists, the extension may count processing completions it observed while the conversation was not being read. This count stays in memory, clears when the latest message becomes visible, and is discarded when the theme is disabled or the page reloads. Loading history, renaming a conversation or changing its date does not create a new count. Double-check marks in previews and bubbles are decorative and do not assert delivery or reading by another person.
 
 The emoji picker inserts symbols into the existing editor. The clip and conditional voice/video shortcuts invoke available native ChatGPT controls. Shortcut menus may reproduce the geometry of icons already present on the page; their popups and dialogs remain native. The extension does not send messages, attachments, audio or video through a service of its own.
 
