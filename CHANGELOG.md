@@ -8,6 +8,7 @@ Development release with public source; packages remain unsigned and no AMO subm
 
 ### Changed
 
+- Restored the standard MIT license text for GitHub detection; third-party exclusions remain in the README and THIRD_PARTY_NOTICES.md.
 - Changed the Firefox extension ID to `chat-no-whatsapp@oyogi` as requested. Firefox treats it as a separate add-on; existing installations must be disabled or removed, and preferences do not migrate automatically.
 - Added an original two-bubble extension icon, with transparent PNGs at 16, 32, 48, 96 and 128 pixels and a matching popup image. The themed page keeps its WhatsApp favicon.
 - Replaced first-display fallback times with original native metadata. Conversation dates may come from inert React Router data already embedded in the page; missing message times stay hidden.

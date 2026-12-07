@@ -69,9 +69,9 @@ Enquanto o tema está ativo em uma página reconhecida, a aba usa **WhatsApp** e
 ## Pacote e mudança de identidade
 
 - Arquivo: `chat-no-whatsapp-0.5.0.xpi`, não assinado.
-- Tamanho: **3318509 bytes**.
+- Tamanho: **3318421 bytes**.
 - Conteúdo: **23 arquivos**.
-- SHA256: `5e9378b0b1d21612895c7c9bca6d7b0266353128643855fee5208ae0ba701043`.
+- SHA256: `a2d34278aad911336d2ed1a933c4a8bc3a00f867ce5a0e121c31907467b19706`.
 - Identificador Gecko da versão 0.5.0: **`chat-no-whatsapp@oyogi`**.
 - Repositório público: [oyogi/chat-no-whatsapp](https://github.com/oyogi/chat-no-whatsapp).
 
@@ -91,7 +91,7 @@ Os registros de diagnóstico abaixo não são versionados. Capturas do HTML real
 | Replay principal | `test-results/v5-css-actual/geometry.json` e `metrics.json`. |
 | Replay de 390 px | `test-results/v5-css-actual-390/geometry.json` e `metrics.json`. |
 | Rodada final Chromium: 44 casos | `test-results/chromium-v050-verified/`. |
-| XPI em Firefox: 22 verificações | `test-results/firefox-v050-public/report.json`. |
+| XPI em Firefox: 22 verificações | `test-results/firefox-v050-final/report.json`. |
 
 ```bash
 npm ci
