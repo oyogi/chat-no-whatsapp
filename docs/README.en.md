@@ -4,7 +4,7 @@ A Firefox extension that gives **chatgpt.com** the appearance of the supplied Wh
 
 [Português](../README.md) · [Privacy](../PRIVACY.md) · [AMO publication](AMO.md)
 
-**Version 0.3.0.** Source is in the private [oyogi/chat-no-whatsapp](https://github.com/oyogi/chat-no-whatsapp) repository. Locally generated packages are unsigned. Public distribution still requires live-session testing and a review of the name and third-party asset rights.
+**Version 0.4.0.** Source is in the private [oyogi/chat-no-whatsapp](https://github.com/oyogi/chat-no-whatsapp) repository. Locally generated packages are unsigned. Public distribution still requires live-session testing and a review of the name and third-party asset rights.
 
 ## Preview
 
@@ -18,6 +18,9 @@ This screenshot uses a synthetic test page. See the [light theme](screenshots/de
 - Responsive sidebar following the reference proportions, with functional shortcuts and filters based on available categories.
 - Locally bundled WhatsApp wallpaper and favicon from the supplied references.
 - **WhatsApp** sidebar heading, message bubbles and a compact composer.
+- 16 original decorative pictures generated for the project, with matching conversation-list and header images.
+- Conversation and message times with their source identified.
+- A 24-symbol emoji picker, native attachment clip and conditional voice/video shortcuts.
 - English and Portuguese interface.
 - Configurable assistant name.
 - Local filtering of conversations already loaded in the sidebar.
@@ -56,9 +59,17 @@ Sidebar search filters conversations, projects and tasks the website has already
 
 The disguise is visual: the URL, account and underlying service remain ChatGPT. It does not add WhatsApp's security properties or change how ChatGPT processes messages.
 
+### Pictures, times and composing
+
+The pictures are decorative: a locally bundled atlas contains eight fictional people, two pets and six nature/object images generated with AI for this project. Each conversation receives a stable picture that also appears in its header. The extension does not import contact photos or download images during use.
+
+When ChatGPT exposes a timestamp in semantic elements or attributes, the extension uses that value. Otherwise, it displays the local time when the item first appeared in the session and keeps that time fixed. Tooltips and accessible descriptions identify the source: a session-observed time does not necessarily represent the actual sending or last-update time. This information stays in page memory only.
+
+The emoji picker inserts symbols into the native editor, preserving the caret and undo behavior. The clip invokes ChatGPT's own attachment control. Voice/video shortcuts appear only when a matching native action exists on the page; they do not add WhatsApp calls.
+
 ## Privacy
 
-ChatNoWhatsapp only requests `storage` and content-script access to `https://chatgpt.com/*`. Preferences stay in local browser storage. The extension has no server, analytics, ads or remotely loaded code, and does not export conversations or credentials. Graphics load from the extension package without contacting WhatsApp during use. ChatGPT continues making its own normal requests. See the bilingual [privacy policy](../PRIVACY.md).
+ChatNoWhatsapp only requests `storage` and content-script access to `https://chatgpt.com/*`. Preferences stay in local browser storage. The extension has no server, analytics, ads or remotely loaded code, and does not export conversations or credentials. Conversation identifiers and times are not written to persistent storage. Graphics load from the extension package without contacting WhatsApp during use. ChatGPT continues making its own normal requests. See the bilingual [privacy policy](../PRIVACY.md).
 
 ## Development
 
@@ -86,15 +97,15 @@ You can also extract the source ZIP and run the npm commands inside that directo
 | `npm run package:source` | ZIP of Git-tracked source files for review. |
 | `npm start` | Temporary Firefox installation through `web-ext run`. |
 
-Install test browsers with `npx playwright install chromium firefox` before running browser tests. Build output is `dist/chat-no-whatsapp-0.3.0.zip` and `dist/chat-no-whatsapp-0.3.0.xpi`; both are unsigned. `npm run package:source` creates `dist/chat-no-whatsapp-source-0.3.0.zip` from Git-tracked files. The source ZIP is for review and development, not installation.
+Install test browsers with `npx playwright install chromium firefox` before running browser tests. Build output is `dist/chat-no-whatsapp-0.4.0.zip` and `dist/chat-no-whatsapp-0.4.0.xpi`; both are unsigned. `npm run package:source` creates `dist/chat-no-whatsapp-source-0.4.0.zip` from Git-tracked files. The source ZIP is for review and development, not installation.
 
 ## Validation
 
 ChatGPT does not provide a stable public DOM contract for themes. This extension prefers semantic selectors and keeps native elements, but website changes can still require maintenance.
 
-The supplied references include ChatGPT Work's home page and an open conversation, as well as WhatsApp Web. Version 0.3.0 adapts bubbles and assistant responses to that conversation structure and removes the native sidebar wrappers' 340px constraint. Layout measurements use CSS pixels; account for browser zoom, operating-system scaling and viewport size when comparing screenshots.
+The supplied references include ChatGPT Work's home page and an open conversation, as well as WhatsApp Web. The theme adapts bubbles and assistant responses to that conversation structure and removes the native sidebar wrappers' 340px constraint. Version 0.4.0 refines bubble typography, tails and times, and recognizes Work's streaming activity area while preserving native progress controls. Layout measurements use CSS pixels; account for browser zoom, operating-system scaling and viewport size when comparing screenshots.
 
-Automated tests use synthetic fixtures; no private snapshots, messages or tokens are committed. Passing fixture tests does not prove compatibility with every live authenticated state. Follow the [manual test matrix](TESTING.md) before release, including streaming, attachments and native menus. See [VERIFICATION.md](VERIFICATION.md) for the checks actually completed.
+Automated tests use synthetic fixtures; no private snapshots, messages or tokens are committed. Passing fixture tests or replaying local snapshots does not prove compatibility with every live authenticated state or the production React integration. Follow the [manual test matrix](TESTING.md) before release, including streaming, Work activities, emojis, attachments and native menus. See [VERIFICATION.md](VERIFICATION.md) for the checks actually completed.
 
 If a layout breaks, disable the theme and reload. Reports should include versions and reproducible steps, with private data removed from screenshots. Read [CONTRIBUTING.md](../CONTRIBUTING.md) and [SECURITY.md](../SECURITY.md) before contributing or reporting a vulnerability.
 

@@ -4,7 +4,7 @@ Uma extensão para Firefox que aplica ao **chatgpt.com** o visual da referência
 
 [English documentation](docs/README.en.md) · [Privacidade](PRIVACY.md) · [Publicação na AMO](docs/AMO.md)
 
-**Versão 0.3.0.** Código no repositório privado [oyogi/chat-no-whatsapp](https://github.com/oyogi/chat-no-whatsapp). Os pacotes locais não têm assinatura da Mozilla. A publicação pública ainda depende de testes em uma sessão real e da revisão dos direitos sobre nome e ativos de terceiros.
+**Versão 0.4.0.** Código no repositório privado [oyogi/chat-no-whatsapp](https://github.com/oyogi/chat-no-whatsapp). Os pacotes locais não têm assinatura da Mozilla. A publicação pública ainda depende de testes em uma sessão real e da revisão dos direitos sobre nome e ativos de terceiros.
 
 ## Prévia
 
@@ -18,6 +18,9 @@ Captura da extensão aplicada a uma página de teste com conteúdo fictício. Ve
 - Barra lateral responsiva, com proporções da referência, atalhos funcionais e filtros pelas categorias reais disponíveis.
 - Fundo e favicon do WhatsApp incluídos localmente, conforme as referências fornecidas.
 - Cabeçalho lateral **WhatsApp**, balões de mensagem e campo de composição compacto.
+- 16 imagens decorativas originais geradas para o projeto, com a mesma imagem na conversa da lista e no cabeçalho.
+- Horários nas conversas e mensagens, com indicação da origem do horário.
+- Seletor de 24 emojis, ícone de clipe para o anexo nativo e atalhos condicionais de voz/vídeo.
 - Interface em português e inglês.
 - Nome do assistente configurável.
 - Busca local nas conversas, projetos e tarefas já carregados pelo ChatGPT.
@@ -56,6 +59,14 @@ O atalho **Alt + Shift + W** alterna a preferência global de ativação, reflet
 
 A busca lateral filtra conversas, projetos e tarefas que o site já carregou. Os botões de categoria correspondem aos tipos de item presentes na navegação; os atalhos usam ações reais disponíveis na página. A extensão não consulta o histórico completo no servidor. Para usar uma função do ChatGPT que não se adapte bem ao tema, exiba os controles nativos ou desative o tema pelo popup.
 
+### Imagens, horários e composição
+
+As imagens são decorativas: o pacote contém um atlas original com oito pessoas fictícias, dois animais e seis paisagens/objetos, gerado por IA para o projeto. A imagem atribuída a cada conversa é estável e acompanha o cabeçalho ao abri-la. A extensão não importa fotos de contatos nem baixa imagens durante o uso.
+
+Quando o ChatGPT fornece um horário em elementos ou atributos semânticos, a extensão usa esse dado. Sem essa informação, exibe o horário local em que o item apareceu pela primeira vez na sessão, mantendo-o fixo. O texto de ajuda e a descrição acessível indicam a origem: um horário observado na sessão não representa necessariamente o envio ou a última atualização real da conversa. Esses dados ficam apenas na memória da página.
+
+O seletor de emojis insere o símbolo no editor nativo, preservando o cursor e a possibilidade de desfazer. O clipe aciona o controle de anexos do próprio ChatGPT. Atalhos de voz ou vídeo aparecem somente quando existe uma ação nativa correspondente na página; não acrescentam chamadas do WhatsApp.
+
 ## Privacidade e permissões
 
 | Acesso | Finalidade |
@@ -63,7 +74,7 @@ A busca lateral filtra conversas, projetos e tarefas que o site já carregou. Os
 | Conteúdo de `https://chatgpt.com/*` | Aplicar o tema, identificar os controles existentes e filtrar a navegação visível. |
 | `storage` | Salvar preferências localmente no Firefox. |
 
-A extensão não tem servidor, telemetria, publicidade nem código remoto. Os ativos gráficos são carregados do próprio pacote, sem consulta ao WhatsApp durante o uso. Não exporta mensagens, cookies, credenciais ou histórico. O ChatGPT continua funcionando com a conta e a conexão normais do site, sujeitas às políticas dele. O disfarce muda a aparência; a URL e o serviço utilizado continuam sendo ChatGPT. Leia [PRIVACY.md](PRIVACY.md).
+A extensão não tem servidor, telemetria, publicidade nem código remoto. Os ativos gráficos são carregados do próprio pacote, sem consulta ao WhatsApp durante o uso. Não exporta mensagens, cookies, credenciais ou histórico, nem grava identificadores de conversas ou horários no armazenamento persistente. O ChatGPT continua funcionando com a conta e a conexão normais do site, sujeitas às políticas dele. O disfarce muda a aparência; a URL e o serviço utilizado continuam sendo ChatGPT. Leia [PRIVACY.md](PRIVACY.md).
 
 ## Desenvolvimento
 
@@ -98,15 +109,15 @@ npx playwright install chromium firefox
 npm run test:browser
 ```
 
-O build gera `dist/chat-no-whatsapp-0.3.0.zip` e `dist/chat-no-whatsapp-0.3.0.xpi`. Ambos contêm a mesma extensão, ainda sem assinatura. `npm run package:source` gera `dist/chat-no-whatsapp-source-0.3.0.zip`, com as fontes rastreadas no Git; esse arquivo não deve ser instalado como extensão.
+O build gera `dist/chat-no-whatsapp-0.4.0.zip` e `dist/chat-no-whatsapp-0.4.0.xpi`. Ambos contêm a mesma extensão, ainda sem assinatura. `npm run package:source` gera `dist/chat-no-whatsapp-source-0.4.0.zip`, com as fontes rastreadas no Git; esse arquivo não deve ser instalado como extensão.
 
 ## Compatibilidade e testes
 
 O ChatGPT muda seu DOM sem oferecer um contrato público para temas. Este projeto usa seletores semânticos e preserva os elementos nativos, mas mudanças no site ainda podem exigir manutenção.
 
-As referências fornecidas incluem a página inicial e uma conversa aberta do ChatGPT Work, além da interface do WhatsApp Web. A versão 0.3.0 adapta os balões e respostas à estrutura dessa conversa e remove a limitação de 340 px dos contêineres laterais nativos. As medidas do tema usam pixels CSS; zoom do navegador, escala do sistema e tamanho da janela precisam ser considerados ao comparar capturas.
+As referências fornecidas incluem a página inicial e uma conversa aberta do ChatGPT Work, além da interface do WhatsApp Web. O tema adapta os balões e respostas à estrutura dessa conversa e remove a limitação de 340 px dos contêineres laterais nativos. A versão 0.4.0 refina fontes, caudas e horários dos balões e reconhece a área de atividades do Work durante o streaming, preservando seus controles de progresso. As medidas do tema usam pixels CSS; zoom do navegador, escala do sistema e tamanho da janela precisam ser considerados ao comparar capturas.
 
-Os testes automatizados usam **fixtures sintéticas**, sem conversas, tokens ou HTML privado. Eles não demonstram compatibilidade completa com uma sessão autenticada de produção. Antes de cada versão, execute a [matriz de testes manuais](docs/TESTING.md), incluindo respostas em streaming, anexos e menus. Os resultados efetivamente obtidos ficam em [VERIFICATION.md](docs/VERIFICATION.md).
+Os testes automatizados usam **fixtures sintéticas**, sem conversas, tokens ou HTML privado. Testes com fixtures e replays locais de snapshots não demonstram compatibilidade completa com uma sessão autenticada nem com a integração React em produção. Antes de cada versão, execute a [matriz de testes manuais](docs/TESTING.md), incluindo respostas em streaming, atividades do Work, emojis, anexos e menus. Os resultados efetivamente obtidos ficam em [VERIFICATION.md](docs/VERIFICATION.md).
 
 Se algo deixar de funcionar, desative o tema e recarregue a página. Ao relatar um problema, informe a versão do Firefox, a versão da extensão e passos reproduzíveis; oculte conteúdo pessoal das capturas.
 

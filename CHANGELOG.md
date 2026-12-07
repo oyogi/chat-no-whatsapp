@@ -2,6 +2,29 @@
 
 Notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.4.0 — 2026-12-06
+
+Private development release; packages remain unsigned and no AMO submission is claimed.
+
+### Added
+
+- A bundled original 4×4 photo atlas with 16 decorative avatars: eight fictional adults, two pets and six nature/object pictures. Conversation-list and header images match, with stable assignment per conversation.
+- Conversation and message times from semantic page metadata where available, otherwise a fixed local first-display time for the session. Tooltips and accessible descriptions identify the source; no identifiers, history or dates are persisted.
+- A 24-symbol emoji picker using the native editor while preserving caret and undo behavior.
+- A clip icon for the native attachment control and voice/video shortcuts shown only when corresponding native actions exist.
+
+### Changed
+
+- Refined bubble typography, tails and time placement for a closer visual match.
+- Recognized Work's streaming activity container following `data-chatgpt-agent-turn-start`, while preserving native progress controls and actions.
+- Updated bilingual documentation and privacy disclosures for decorative images and transient timestamps.
+
+### Validation scope
+
+- Generated avatars are original project assets, not a collection of third-party contact photos; all images load from the extension package.
+- Synthetic tests and local snapshot replays do not establish live authenticated-session or production React compatibility.
+- Existing third-party wallpaper/favicon rights, branding review and Mozilla signing requirements remain unresolved publication steps.
+
 ## 0.3.0 — 2026-12-06
 
 Private development release; packages remain unsigned and no AMO submission is claimed.
