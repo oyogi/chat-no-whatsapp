@@ -25,7 +25,7 @@ pre { padding: 16px; max-width: 100%; overflow: auto; background: #151515; color
 table { border-collapse: collapse; }
 th, td { padding: 10px; border: 1px solid #ddd; text-align: left; white-space: nowrap; }
 .native-actions { display: flex; gap: 6px; padding-top: 6px; }
-button { padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; background: #fff; color: #202123; }
+button { padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; background: var(--main-surface-primary, #fff); color: var(--text-primary, #202123); }
 #composer-area { flex: 0 0 auto; padding: 12px 24px 18px; }
 #native-composer { display: flex; align-items: flex-end; gap: 10px; padding: 12px; border: 1px solid #ddd; border-radius: 20px; }
 #prompt-textarea { flex: 1; min-width: 0; min-height: 44px; padding: 8px; background: transparent; outline: none; }
@@ -36,7 +36,7 @@ button { padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; backgrou
      It is not a copied ChatGPT page and contains no real conversations. -->
 <div id="app">
 <aside class="native-sidebar" aria-label="History"><nav id="history" aria-label="Conversation history"><div class="native-sidebar-actions"><a href="/">New chat</a><button type="button" aria-label="Native search">Search</button></div>
-<ol><li data-sidebar-item><a href="/c/weekend" aria-current="page">Weekend project</a></li><li data-sidebar-item><a href="/c/algorithms">Algorithms notes</a></li><li data-sidebar-item><a href="/c/recipes">Receitas com café</a></li></ol><button type="button" aria-label="Account settings">Demo account</button></nav></aside>
+<ol><li data-sidebar-item><a href="/c/weekend" title="Weekend project" aria-current="page">Weekend project</a></li><li data-sidebar-item><a href="/c/algorithms" title="Algorithms notes">Algorithms notes</a></li><li data-sidebar-item><a href="/c/recipes" title="Receitas com café">Receitas com café</a></li></ol><button type="button" aria-label="Account settings">Demo account</button></nav></aside>
 <main id="native-main"><header id="page-header"><button type="button" id="model-picker">ChatGPT model</button><button type="button" aria-label="Share chat">Share</button></header>
 <div id="transcript" aria-label="Messages">
 <article data-testid="conversation-turn-1" data-turn="user"><div data-message-author-role="user"><p>Can we build a small project this weekend?</p></div></article>

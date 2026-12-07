@@ -46,7 +46,7 @@ test("unknown appearance and spacing options are not persisted", () => {
   const { normalize } = loadSettings();
   for (const value of ["LIGHT", "sepia", null, {}, 0]) {
     const settings = normalize({ colorScheme: value, density: value });
-    assert.equal(settings.colorScheme, "system");
+    assert.equal(settings.colorScheme, "dark");
     assert.equal(settings.density, "comfortable");
   }
   assert.equal(normalize({ colorScheme: "dark" }).colorScheme, "dark");

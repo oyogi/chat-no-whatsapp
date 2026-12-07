@@ -1,4 +1,4 @@
-"""Smoke-test an unmodified ChatVeil XPI in a disposable real Firefox profile.
+"""Smoke-test an unmodified ChatNoWhatsapp XPI in a disposable real Firefox profile.
 
 All https://chatgpt.com responses are synthetic fixtures intercepted by
 WebDriver BiDi. This does not sign in or test the live ChatGPT application.
@@ -28,7 +28,7 @@ source_manifest = json.loads((REPO / "extension/manifest.json").read_text(encodi
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument("--firefox", default="firefox", help="Firefox executable path or command on PATH (default: firefox)")
 parser.add_argument("--geckodriver", default="geckodriver", help="Geckodriver executable path or command on PATH (default: geckodriver)")
-parser.add_argument("--package", type=Path, default=REPO / "dist" / f"chatveil-{source_manifest['version']}.xpi", help="Unmodified XPI to install (default: dist package matching extension/manifest.json)")
+parser.add_argument("--package", type=Path, default=REPO / "dist" / f"chat-no-whatsapp-{source_manifest['version']}.xpi", help="Unmodified XPI to install (default: dist package matching extension/manifest.json)")
 parser.add_argument("--output", type=Path, default=REPO / "test-results/firefox-smoke", help="Directory for JSON results, logs and screenshots")
 args = parser.parse_args()
 
@@ -151,8 +151,9 @@ try:
     assert evaluate("return window.fixture.editor === document.querySelector('#prompt-textarea')")
     assert evaluate("return document.querySelectorAll('[data-cv-message]').length") == 4
     driver.find_element(By.ID, "prompt-textarea").send_keys("A synthetic draft to preserve")
-    passed("real content script and CSS on intercepted ChatGPT host")
-    driver.save_screenshot(str(OUTPUT / "firefox-classic-light.png"))
+    assert evaluate('return document.documentElement.getAttribute("data-cv-theme")') == "dark"
+    passed("real content script and CSS on intercepted ChatGPT host; default dark")
+    driver.save_screenshot(str(OUTPUT / "firefox-classic-default.png"))
 
     search = driver.find_element(By.CSS_SELECTOR, ".cv-search")
     search.send_keys("cafe")
@@ -182,6 +183,10 @@ try:
     passed("popup runs with real browser APIs", {"runtime_id": extension.id})
     driver.save_screenshot(str(OUTPUT / "firefox-popup.png"))
 
+    # A fresh install defaults to dark. Select a different value first so a
+    # native change event really occurs and exercises the storage writer.
+    Select(driver.find_element(By.ID, "colorScheme")).select_by_value("light")
+    wait_setting("colorScheme", "light")
     Select(driver.find_element(By.ID, "colorScheme")).select_by_value("dark")
     wait_setting("colorScheme", "dark")
     Select(driver.find_element(By.ID, "density")).select_by_value("compact")
@@ -246,7 +251,23 @@ try:
     wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-active")') == "true")
     assert evaluate("return window.fixture.editor === document.querySelector('[data-composer-markdown]')")
     assert evaluate("return document.querySelectorAll('.cv-chat-header').length") == 1
-    passed("work home fixture with real extension APIs")
+    geometry = evaluate("const e=document.querySelector('[data-cv-editor]').getBoundingClientRect();const f=document.querySelector('[data-cv-composer]').getBoundingClientRect();return {editorBottom:e.bottom,composerBottom:f.bottom,composerHeight:f.height,viewportHeight:innerHeight}")
+    assert geometry["composerBottom"] >= geometry["viewportHeight"] - 40
+    assert geometry["composerBottom"] <= geometry["viewportHeight"]
+    assert geometry["composerHeight"] <= 100
+    passed("work home fixture keeps the native composer docked at the bottom", geometry)
+    driver.find_element(By.CSS_SELECTOR, '.cv-filter[data-cv-category="project"]').click()
+    assert driver.find_element(By.CSS_SELECTOR, '[data-cv-row-kind="project"]').is_displayed()
+    assert not driver.find_element(By.CSS_SELECTOR, '[data-cv-row-kind="chat"]').is_displayed()
+    driver.find_element(By.CSS_SELECTOR, '.cv-filter[data-cv-category="all"]').click()
+    driver.find_element(By.CSS_SELECTOR, '.cv-chat-header .cv-menu-toggle').click()
+    driver.find_element(By.CSS_SELECTOR, '.cv-chat-header .cv-native-toggle').click()
+    wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-controls")') == "true")
+    assert driver.find_element(By.CSS_SELECTOR, '[data-composer-model-picker]').is_displayed()
+    driver.find_element(By.CSS_SELECTOR, '.cv-chat-header .cv-menu-toggle').click()
+    driver.find_element(By.CSS_SELECTOR, '.cv-chat-header .cv-native-toggle').click()
+    wait.until(lambda _driver: evaluate('return document.documentElement.getAttribute("data-cv-controls")') == "false")
+    passed("category filters and options menu use the native rows and controls")
     driver.save_screenshot(str(OUTPUT / "firefox-work-home.png"))
 
     driver.set_window_size(390, 844)

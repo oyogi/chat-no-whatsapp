@@ -100,7 +100,7 @@ test("rapid edits preserve every changed field while asynchronous writes overlap
   await expect.poll(() => page.evaluate(() => window.__testStorage.values.chatveilSettings)).toMatchObject({
     enabled: true,
     contactName: "Assistant",
-    colorScheme: "system",
+    colorScheme: "dark",
     density: "comfortable",
     nativeControls: false,
     disguiseTab: false,
