@@ -1,10 +1,10 @@
 # ChatNoWhatsapp
 
-A Firefox extension that gives **chatgpt.com** a layout inspired by WhatsApp Web: neutral dark colors, a wide conversation sidebar, message bubbles and a compact composer. Navigation uses real ChatGPT conversations and actions.
+A Firefox extension that gives **chatgpt.com** the appearance of the supplied WhatsApp Web reference: a dark theme, conversation sidebar, message bubbles and a compact composer. Navigation and sending still use real ChatGPT conversations and actions.
 
 [Português](../README.md) · [Privacy](../PRIVACY.md) · [AMO publication](AMO.md)
 
-**Version 0.2.0.** Locally generated packages are unsigned. Test the extension against a live ChatGPT session before publishing. AMO acceptance is not guaranteed.
+**Version 0.3.0.** Source is in the private [oyogi/chat-no-whatsapp](https://github.com/oyogi/chat-no-whatsapp) repository. Locally generated packages are unsigned. Public distribution still requires live-session testing and a review of the name and third-party asset rights.
 
 ## Preview
 
@@ -15,12 +15,13 @@ This screenshot uses a synthetic test page. See the [light theme](screenshots/de
 ## Features
 
 - Dark appearance by default, with light and system alternatives.
-- Wide sidebar, functional navigation rail and filters based on available categories.
-- Original doodle wallpaper, message bubbles and a compact composer.
+- Responsive sidebar following the reference proportions, with functional shortcuts and filters based on available categories.
+- Locally bundled WhatsApp wallpaper and favicon from the supplied references.
+- **WhatsApp** sidebar heading, message bubbles and a compact composer.
 - English and Portuguese interface.
-- Configurable assistant name and comfortable or compact density.
+- Configurable assistant name.
 - Local filtering of conversations already loaded in the sidebar.
-- Optional tab disguise with the title **Conversations** and an original icon.
+- Automatic **WhatsApp** tab title and matching favicon while the theme is enabled.
 - Immediate theme toggle in the popup, plus **Alt + Shift + W**.
 - An option to show additional native ChatGPT controls.
 
@@ -40,7 +41,16 @@ Temporary installation ends when Firefox restarts. A locally built `.xpi` remain
 
 ## Settings and limits
 
-New installations start enabled, with dark colors, comfortable density, the name **Assistant**, hidden additional native controls and tab disguise off. Updates preserve saved preferences. The global enable setting applies across open ChatGPT tabs. You can change the keyboard shortcut through `about:addons` → gear menu → **Manage Extension Shortcuts**.
+The popup retains the **ChatNoWhatsapp** product name and offers four preferences:
+
+| Preference | New-installation default |
+| --- | --- |
+| Theme enabled | On. |
+| Color scheme | Dark; light and system are also available. |
+| Assistant name | **Assistant** or **Assistente**, according to language. |
+| Additional native controls | Hidden; can be shown. |
+
+The tab title and favicon automatically follow theme activation. There is no separate disguise, custom-title or density setting. Disabling the theme restores the original presentation and tab identity. Updates retain compatible saved preferences. The global enable setting applies across open ChatGPT tabs. You can change the keyboard shortcut through `about:addons` → gear menu → **Manage Extension Shortcuts**.
 
 Sidebar search filters conversations, projects and tasks the website has already loaded. Category buttons reflect actual navigation items, and shortcuts use real actions available on the page. The extension does not query the full server history. Show native controls or disable the theme when a ChatGPT feature does not fit the layout.
 
@@ -48,21 +58,23 @@ The disguise is visual: the URL, account and underlying service remain ChatGPT. 
 
 ## Privacy
 
-ChatNoWhatsapp only requests `storage` and content-script access to `https://chatgpt.com/*`. Preferences stay in local browser storage. The extension has no server, analytics, ads or remotely loaded code, and does not export conversations or credentials. ChatGPT continues making its own normal requests. See the bilingual [privacy policy](../PRIVACY.md).
+ChatNoWhatsapp only requests `storage` and content-script access to `https://chatgpt.com/*`. Preferences stay in local browser storage. The extension has no server, analytics, ads or remotely loaded code, and does not export conversations or credentials. Graphics load from the extension package without contacting WhatsApp during use. ChatGPT continues making its own normal requests. See the bilingual [privacy policy](../PRIVACY.md).
 
 ## Development
 
 Recommended tools: Node.js 22+, npm and Python 3.10+.
 
-Extract the source ZIP and run these commands inside the project directory:
+With access to the private repository, clone the sources and run:
 
 ```bash
+git clone https://github.com/oyogi/chat-no-whatsapp.git
+cd chat-no-whatsapp
 npm ci
 npm run check
 npm run build
 ```
 
-The intended private repository is `oyogi/chat-no-whatsapp`; its creation is still pending. Development and packaging work from the local sources.
+You can also extract the source ZIP and run the npm commands inside that directory.
 
 | Command | Purpose |
 | --- | --- |
@@ -74,16 +86,20 @@ The intended private repository is `oyogi/chat-no-whatsapp`; its creation is sti
 | `npm run package:source` | ZIP of Git-tracked source files for review. |
 | `npm start` | Temporary Firefox installation through `web-ext run`. |
 
-Install test browsers with `npx playwright install chromium firefox` before running browser tests. Build output is `dist/chat-no-whatsapp-0.2.0.zip` and `dist/chat-no-whatsapp-0.2.0.xpi`; both are unsigned. `npm run package:source` creates `dist/chat-no-whatsapp-source-0.2.0.zip` from Git-tracked files. The source ZIP is for review and development, not installation.
+Install test browsers with `npx playwright install chromium firefox` before running browser tests. Build output is `dist/chat-no-whatsapp-0.3.0.zip` and `dist/chat-no-whatsapp-0.3.0.xpi`; both are unsigned. `npm run package:source` creates `dist/chat-no-whatsapp-source-0.3.0.zip` from Git-tracked files. The source ZIP is for review and development, not installation.
 
 ## Validation
 
 ChatGPT does not provide a stable public DOM contract for themes. This extension prefers semantic selectors and keeps native elements, but website changes can still require maintenance.
 
-The supplied ChatGPT HTML covers the Work home page. A WhatsApp reference with an open conversation guides the visual design. Automated tests use synthetic fixtures; no private snapshots, messages or tokens are committed. Passing fixture tests does not prove compatibility with every live authenticated state. Follow the [manual test matrix](TESTING.md) before release, including streaming, attachments and native menus.
+The supplied references include ChatGPT Work's home page and an open conversation, as well as WhatsApp Web. Version 0.3.0 adapts bubbles and assistant responses to that conversation structure and removes the native sidebar wrappers' 340px constraint. Layout measurements use CSS pixels; account for browser zoom, operating-system scaling and viewport size when comparing screenshots.
+
+Automated tests use synthetic fixtures; no private snapshots, messages or tokens are committed. Passing fixture tests does not prove compatibility with every live authenticated state. Follow the [manual test matrix](TESTING.md) before release, including streaming, attachments and native menus. See [VERIFICATION.md](VERIFICATION.md) for the checks actually completed.
 
 If a layout breaks, disable the theme and reload. Reports should include versions and reproducible steps, with private data removed from screenshots. Read [CONTRIBUTING.md](../CONTRIBUTING.md) and [SECURITY.md](../SECURITY.md) before contributing or reporting a vulnerability.
 
 ## License and affiliation
 
-[MIT](../LICENSE), copyright 2026 Yogi. ChatNoWhatsapp is independent and is not affiliated with, sponsored by or endorsed by OpenAI, WhatsApp or Meta. Third-party trademarks belong to their owners. Reference HTML and platform-owned assets are not distributed.
+Original project code is licensed under [MIT](../LICENSE), copyright 2026 Yogi. The WhatsApp wallpaper and favicon are third-party assets excluded from that license; see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) for provenance and known terms. Private reference HTML is not distributed.
+
+ChatNoWhatsapp is independent and is not affiliated with, sponsored by or endorsed by OpenAI, WhatsApp or Meta. An asset's public URL does not establish permission to redistribute it. Before public distribution or AMO submission, resolve asset and branding rights under the [official brand guidelines](https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/) and the [publication guide](AMO.md).

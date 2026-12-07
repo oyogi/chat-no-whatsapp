@@ -2,6 +2,25 @@
 
 Notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.3.0 — 2026-12-06
+
+Private development release; packages remain unsigned and no AMO submission is claimed.
+
+### Changed
+
+- Adapted message styling to the supplied ChatGPT Work conversation markup, including user bubbles and assistant-response containers.
+- Removed the native sidebar wrappers' fixed 340px constraint and applied the supplied reference's responsive proportions, accounting for browser zoom when comparing screenshots.
+- Applied the **WhatsApp** sidebar heading, tab title and favicon automatically while the theme is enabled; the extension popup retains the **ChatNoWhatsapp** product name.
+- Simplified preferences to activation, color scheme, assistant name and native controls. Removed density and separate tab-disguise/custom-title settings.
+- Bundled the referenced WhatsApp wallpaper and favicon locally, with third-party notices and explicit exclusion from the project's MIT license.
+- Updated installation and source instructions for the private [oyogi/chat-no-whatsapp](https://github.com/oyogi/chat-no-whatsapp) repository.
+- Updated GitHub Actions checkout to a pinned release that initializes SHA-256 repositories correctly.
+
+### Publication status
+
+- Public distribution requires resolving third-party asset redistribution rights and branding, as well as completing live authenticated-session checks.
+- The supplied conversation HTML informed the adapter; automated tests still use synthetic fixtures and do not establish production-session compatibility.
+
 ## 0.2.0 — 2026-12-06
 
 Prepared for testing and submission; packages remain unsigned.

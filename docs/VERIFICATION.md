@@ -1,4 +1,4 @@
-# Validação da versão 0.2.0
+# Validação da versão 0.3.0
 
 Data: **2026-12-06**, America/Sao_Paulo. Ambiente: Linux, Node.js 24.22.3, Python 3.12.
 
@@ -6,46 +6,57 @@ Data: **2026-12-06**, America/Sao_Paulo. Ambiente: Linux, Node.js 24.22.3, Pytho
 
 | Verificação | Resultado | Escopo |
 | --- | --- | --- |
-| Testes de unidade e contrato | 19 aprovados | Normalização, permissões, empacotamento, serialização de preferências, isolamento e recuperação de falhas. |
-| Integração em Chromium 158 | 25 cenários aprovados em uma execução final | 20 cenários de DOM e 5 do popup; páginas sintéticas, APIs de extensão simuladas. |
-| XPI em Firefox 161.0.1 | 14 verificações aprovadas | Pacote original instalado temporariamente; APIs reais, perfil descartável, respostas sintéticas via WebDriver BiDi. |
-| Mozilla web-ext 10.9.0 | 0 erros, 0 avisos, 0 notices | Manifesto e arquivos distribuídos. |
-| Reprodutibilidade | Aprovada | Dois builds consecutivos produziram bytes idênticos; ZIP e XPI também são idênticos. |
-| Conteúdo do pacote | 19 arquivos | Manifesto na raiz, código legível, ícones, fundo original, licença e privacidade; sem fixtures, dumps privados, perfis ou dependências de desenvolvimento. |
+| `npm run check`: unidade e contratos | 20 testes aprovados | Normalização das quatro preferências, permissões, empacotamento, serialização de gravações, isolamento e recuperação de falhas. |
+| `npm run check`: Mozilla web-ext 10.9.0 | 0 erros, 0 avisos, 0 notices | Manifesto e arquivos distribuídos. |
+| Integração de conteúdo em Chromium | 27 cenários aprovados | Páginas sintéticas dos layouts clássico, Work inicial e Work atual; APIs de extensão simuladas. |
+| Integração do popup em Chromium | 5 cenários aprovados | Execução separada da suíte de conteúdo; carregamento, persistência e tratamento de falhas. |
+| XPI em Firefox 161.0.1 | 15 verificações aprovadas | Pacote original instalado temporariamente, APIs reais de extensão, perfil descartável e respostas sintéticas via WebDriver BiDi. |
+| Replay do HTML atual fornecido | 4 mensagens decoradas e 0 px de overflow horizontal da página | HTML real com 23 arquivos CSS locais, carregado de forma inerte, sem JavaScript da aplicação nem sessão autenticada. |
+| Conteúdo do pacote | 21 arquivos | Manifesto na raiz, código legível, recursos locais, licença, privacidade e atribuições; sem fixtures, dumps privados, perfis ou dependências de desenvolvimento. |
 
-O Firefox usou Geckodriver 0.37.1 e Selenium 4.54.0. O manifesto do XPI **não foi modificado para teste**. O perfil era descartável; o teste não acessou conta pessoal. O viewport estreito real nesse Firefox foi 500 × 758 px; os cenários de 390 px e 768 px foram executados no Chromium.
+Os **27 cenários de conteúdo e os 5 do popup foram aprovados em execuções separadas**. O Firefox usou Geckodriver 0.37.1 e Selenium 4.54.0; o manifesto do XPI **não foi modificado para teste**. A janela estreita real nesse Firefox mediu 500 × 758 px. Os casos de 390 px e 768 px foram executados no Chromium.
 
-## Nova apresentação
+Registros locais desta validação, não versionados: `test-results/firefox-v030/report.json`, `test-results/current-snapshot/metrics.json` e capturas em `test-results/content-v030-final/`.
 
-A captura escura em 1920 × 966 px foi revisada visualmente: a coluna lateral mede 660 px, incluindo a coluna de navegação de 84 px. O campo de mensagem fica a 16 px das bordas lateral e inferior da conversa. Na página inicial Work em 1366 × 900 px, o campo mantém altura de 56 px e a mesma margem inferior.
+## Regressões corrigidas e exercitadas
 
-Os testes cobrem o editor nativo em uma linha com seus botões, crescimento e rolagem de texto multilinha, filtros por categorias existentes, renomeação nativa de títulos com uma busca ativa, navegação do menu por teclado e preservação de editores em diálogos. A desativação restaura os atributos originais, os nós e o rascunho nos cenários cobertos.
+A referência atual do ChatGPT contém uma conversa Work aberta. Seus balões de usuário usam `data-user-message-bubble`, e as respostas usam `data-chatgpt-assistant-response`; os atributos `data-conversation-role` aparecem em títulos destinados a leitores de tela. A fixture independente `tests/fixtures/work-thread.html` reproduz essa distinção, os dois papéis dentro de cada turno virtualizado, os wrappers laterais de 340 px e o deslocamento nativo da conversa e do rodapé.
 
-As capturas em `screenshots/` usam conversas inventadas e o código distribuído da extensão. Não são evidência de integração com uma conta de produção.
+Os testes verificam quatro balões, preservação dos títulos acessíveis, expansão dos wrappers da barra lateral, busca pelo título real de projetos, alinhamento do rodapé e ausência de sobreposição entre os turnos montados durante atualização de texto. Os espaçadores de histórico virtualizado são preservados. O cartão ativo de pergunta mantém seu editor e botão, sem substituir o compositor principal nem perder seu rascunho.
+
+No Firefox nativo, a fixture Work atual apresentou barra lateral de 496 px, wrapper interno de 495 px e compositor de 920 px dentro de uma área principal de 944 px. No replay do HTML fornecido, foram reconhecidas duas mensagens de usuário e duas de assistente; os wrappers e o rodapé ocuparam a largura disponível, sem overflow horizontal da página.
+
+Também foram exercitados os layouts clássico e Work inicial, envio pelos handlers originais, crescimento do editor, menus e foco por teclado, busca com acentos e renomeação nativa, categorias, navegação entre páginas e exclusão de editores em diálogos. A desativação restaura todos os atributos originais observados nas fixtures, preservando os nós e o rascunho.
+
+Enquanto o tema está ativo em uma página reconhecida, a aba usa sempre **WhatsApp** e o favicon local `assets/whatsapp-tab.webp`. Os testes verificam mudanças nativas de título e ícone durante navegação SPA, restauração dos valores nativos mais recentes ao desativar e remoção do ícone temporário quando a página não tinha favicon. O endereço continua sendo `chatgpt.com`.
 
 ## Pacote verificado
 
-- Arquivo: `chat-no-whatsapp-0.2.0.xpi` (não assinado).
-- Tamanho: 36887 bytes.
-- ID estável da extensão: `chatveil@oyogi`, preservado para atualizar a versão 0.1.0 sem perder preferências.
-- SHA256: `b39ffb18e96120359e6b994bafb0bfc447ad2cb5cdea494b55e2483f9d377352`.
+- Arquivo: `chat-no-whatsapp-0.3.0.xpi` (não assinado).
+- Tamanho: **108297 bytes**.
+- ID estável da extensão: `chatveil@oyogi`, preservado para atualizar versões anteriores.
+- SHA256: `fc1d8be19ba13a7f0e44e9888ca21b8bfdf36058bb53f36f779b25e4c0c996c5`.
+- Repositório privado: [oyogi/chat-no-whatsapp](https://github.com/oyogi/chat-no-whatsapp).
 
-O teste nativo cobre instalação, popup, armazenamento, propagação entre abas, nome tratado como texto, filtro com acentos, título/ícone opcionais, restauração do editor e rascunho, envio nativo único, mensagens adicionadas e atualizadas, página inicial Work com compositor na base, categorias, menu, navegação estreita e exclusão de rotas de autenticação.
+As 15 verificações do harness nativo incluem instalação, popup, APIs reais, persistência e propagação de preferências, nome tratado como texto, filtro lateral, aparência automática da aba, restauração de título/ícone/editor/rascunho, envio único, atualização de mensagens, Work inicial, Work atual, categorias e menu, navegação estreita e exclusão de rotas de autenticação.
 
 ## Como reproduzir
 
 ```bash
 npm ci
 npm run check
-npx playwright install chromium firefox
-npm run test:browser
+npx playwright install chromium
+npx playwright test tests/content.spec.cjs --project=chromium
+npx playwright test tests/popup.spec.cjs --project=chromium
 npm run build
 ```
 
-A execução documentada usou um Chromium 158 instalado separadamente, selecionado com `CHATVEIL_CHROMIUM_PATH`. O download padrão dos navegadores Playwright não estava disponível neste ambiente. A suíte Playwright **não foi executada no projeto Firefox**; o Firefox foi validado pelo harness nativo separado descrito em [TESTING.md](TESTING.md), instalado a partir das distribuições oficiais de Firefox e Geckodriver.
+A execução documentada usou Chromium instalado separadamente, selecionado com `CHATVEIL_CHROMIUM_PATH`. O download padrão dos navegadores Playwright não estava disponível neste ambiente. O projeto Firefox do Playwright **não foi executado**; o XPI foi validado pelo harness nativo descrito em [TESTING.md](TESTING.md), com Firefox e Geckodriver obtidos nas distribuições oficiais.
 
-## Pendências para publicação
+## Limites e pendências para publicação
 
-A compatibilidade ainda deve ser conferida em uma **sessão real do ChatGPT**, principalmente anexos, áudio, modelos disponíveis e estados não presentes no HTML do ChatGPT fornecido, que representa a página inicial Work. A referência do WhatsApp inclui uma conversa aberta e foi usada para orientar a aparência.
+O replay usa a estrutura e o CSS reais fornecidos, mas não executa a aplicação. Ele confirma o layout daquele snapshot; não testa callbacks do React, medições futuras da virtualização, mensagens buscadas do servidor ou recursos de uma conta ativa. As fixtures exercitam atualizações de DOM e preservação de nós de forma controlada. Nenhuma dessas etapas equivale a uma sessão real do ChatGPT.
 
-A assinatura da Mozilla, a instalação permanente e a aceitação da AMO não foram realizadas. A criação do repositório privado previsto e a definição dos canais públicos de suporte e privacidade também continuam pendentes.
+A aceitação em uma sessão destinada a testes permanece pendente, especialmente para histórico longo com carregamento e desmontagem de turnos, anexos, áudio, seletores de modelo, ferramentas e outros estados não presentes nas referências. As capturas das fixtures usam conteúdo inventado. Dumps e imagens privados usados no diagnóstico ficam fora do repositório e do pacote.
+
+A assinatura da Mozilla, a instalação permanente, a aceitação da AMO e a definição dos canais públicos de suporte e privacidade ainda não foram realizadas. A existência do repositório privado não substitui esses requisitos de distribuição.

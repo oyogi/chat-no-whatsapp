@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes target the current **0.2.x** development line. Version **0.2.0** is being prepared for distribution; Mozilla signing and publication are separate steps. Users should also keep Firefox up to date.
+Security fixes target the current **0.3.x** development line. Version **0.3.0** is a private development release; Mozilla signing and public distribution remain separate steps. Users should also keep Firefox up to date.
 
 ## Report a vulnerability
 

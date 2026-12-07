@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping maintain ChatNoWhatsapp. The intended GitHub repository is private, so contributors will need access once it is created. Public support must be configured separately before a public AMO release.
+Thanks for helping maintain ChatNoWhatsapp. The [GitHub repository](https://github.com/oyogi/chat-no-whatsapp) is private, so contributors need access. Public support must be configured separately before a public AMO release.
 
 ## Development workflow
 
@@ -18,7 +18,7 @@ Install the browser test binaries with `npx playwright install chromium firefox`
 Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
 
 ```text
-feat(theme): support compact message density
+feat(theme): support native Work message bubbles
 fix(content): restore the latest page title when disabling the theme
 test(browser): cover streaming message updates
 docs(amo): clarify temporary installation
@@ -36,14 +36,16 @@ Use an imperative subject that describes the change. Keep unrelated work in sepa
 - Add regression coverage for meaningful behavioral fixes. Do not add tests that merely repeat implementation details.
 - Keep keyboard operation, visible focus, reduced-motion preferences and readable light/dark contrast intact.
 - Keep sidebar categories and shortcuts tied to actual ChatGPT content and actions. Do not add invented contacts, timestamps, calls or unread activity to imitate another service.
-- Use dark appearance for new-install defaults while respecting saved user preferences. Maintain the independent icon and original wallpaper artwork.
+- Use dark appearance for new-install defaults while respecting compatible saved preferences. Keep bundled appearance assets and their third-party notices consistent.
 
 ## Private inputs and visual assets
 
-Never commit exported site HTML, real conversations, names from a sidebar, cookies, access tokens, account identifiers or browser profiles. Reduce bugs to synthetic fixtures and use invented text in screenshots. Create original assets; do not copy WhatsApp or OpenAI logos, proprietary code or decorative artwork.
+Never commit private platform exports, raw reference HTML, real conversations, names from a sidebar, cookies, access tokens, account identifiers or browser profiles. Reduce bugs to synthetic fixtures and use invented text in screenshots.
+
+Only include third-party appearance assets that are explicitly identified in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), with their source, provenance and applicable terms or unresolved redistribution rights recorded. Keep those assets outside the scope of the project's MIT license. This is not permission to copy arbitrary platform artwork, source code or exports. A public asset URL alone does not establish a license. Public distribution requires resolving the asset and branding rights described in [docs/AMO.md](docs/AMO.md).
 
 ## Release changes
 
 Update the version consistently, document user-facing changes in [CHANGELOG.md](CHANGELOG.md), and follow [docs/AMO.md](docs/AMO.md). A clean test or lint run is not Mozilla approval. Never describe an unsigned package as permanently installable in Firefox Release.
 
-Contributions are provided under the project's [MIT license](LICENSE).
+Original code contributions are provided under the project's [MIT license](LICENSE). Documented third-party assets retain their own rights and license exclusions.
