@@ -146,9 +146,6 @@
   "tabAppearanceHint": {
     "message": "While the theme is enabled, the tab uses the WhatsApp title and green phone icon. The address stays chatgpt.com."
   },
-  "observedTime": {
-    "message": "First displayed in this session at {time}; original time unavailable."
-  },
   "nativeTime": {
     "message": "Original timestamp: {time}"
   },
@@ -169,5 +166,32 @@
   },
   "videoChat": {
     "message": "Open ChatGPT video"
+  },
+  "appMenu": {
+    "message": "App and conversation list options"
+  },
+  "searchInConversation": {
+    "message": "Search in this conversation"
+  },
+  "searchConversationHint": {
+    "message": "Search messages already loaded in this conversation"
+  },
+  "previousMatch": {
+    "message": "Previous match"
+  },
+  "nextMatch": {
+    "message": "Next match"
+  },
+  "closeSearch": {
+    "message": "Close search"
+  },
+  "searchResults": {
+    "message": "{current} of {total}"
+  },
+  "noMatches": {
+    "message": "No matches"
+  },
+  "lastMessage": {
+    "message": "Go to latest message"
   }
 }

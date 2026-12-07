@@ -1,6 +1,6 @@
 # Política de privacidade / Privacy policy
 
-Vigência / Effective date: **2026-12-06**. Aplica-se ao / Applies to **ChatNoWhatsapp 0.4.0**.
+Vigência / Effective date: **2026-12-06**. Aplica-se ao / Applies to **ChatNoWhatsapp 0.5.0**.
 
 ## Português
 
@@ -14,9 +14,9 @@ A extensão guarda suas preferências no `browser.storage.local`. As quatro pref
 
 ### Imagens, horários e controles
 
-As 16 imagens decorativas foram geradas para o projeto e estão incluídas em um PNG local. Pessoas retratadas são fictícias; a extensão não importa fotos de contatos nem consulta serviços externos para obter avatares. A associação entre conversa e imagem usa somente informações da página em memória, sem gravar identificadores ou histórico.
+As 16 fotos decorativas foram geradas para o projeto e estão incluídas em um PNG local. Pessoas retratadas são fictícias; a extensão não importa fotos de contatos nem consulta serviços externos para obter avatares. A atribuição de avatares evita repetições entre as conversas e mantém a imagem correspondente no cabeçalho. As associações usam somente informações da página em memória, sem gravar identificadores ou histórico.
 
-Os horários usam dados semânticos fornecidos pela página quando disponíveis. Caso contrário, representam a primeira exibição do item na sessão, com o relógio local, e permanecem fixos nessa sessão. O texto de ajuda e a descrição acessível identificam a origem. Valores de primeira exibição não são um registro histórico de envio. Nenhum desses horários é persistido.
+Os horários vêm somente de metadados nativos já fornecidos pelo ChatGPT. A extensão pode ler elementos semânticos e dados inertes de hidratação presentes na própria página para localizar datas de criação ou atualização de conversas; ela não executa esses dados nem consulta uma API para obtê-los. Um horário de mensagem só aparece quando o dado original está disponível. Quando falta informação, o horário fica oculto. A consulta e a associação com os itens visíveis acontecem apenas em memória; nenhum horário é inventado ou persistido.
 
 O seletor de emojis insere símbolos no editor existente. O clipe e os atalhos condicionais de voz/vídeo acionam controles nativos disponíveis do ChatGPT. A extensão não envia mensagens, anexos, áudio ou vídeo por um serviço próprio.
 
@@ -46,9 +46,9 @@ The extension stores preferences in `browser.storage.local`. Its four active pre
 
 ### Pictures, times and controls
 
-The 16 decorative pictures were generated for the project and are bundled in a local PNG. Depicted people are fictional; the extension does not import contact photos or query external avatar services. The association between a conversation and its picture uses page information in memory only, without persisting identifiers or history.
+The 16 decorative photos were generated for the project and are bundled in a local PNG. Depicted people are fictional; the extension does not import contact photos or query external avatar services. Avatar assignment avoids repetition across conversations and keeps the matching picture in the header. These associations use page information in memory only, without persisting identifiers or history.
 
-Times use semantic data provided by the page when available. Otherwise, they represent when an item first appeared in the session, using the local clock, and remain fixed for that session. Tooltips and accessible descriptions identify the source. First-display values are not a historical sending record. None of these times are persisted.
+Times only come from native metadata already provided by ChatGPT. The extension may read semantic elements and inert hydration data embedded in the page to locate conversation creation or update dates; it does not execute that data or call an API to obtain it. A message time only appears when its original value is available. Missing times stay hidden. Lookup and association with visible items happen in memory only; no times are invented or persisted.
 
 The emoji picker inserts symbols into the existing editor. The clip and conditional voice/video shortcuts invoke available native ChatGPT controls. The extension does not send messages, attachments, audio or video through a service of its own.
 

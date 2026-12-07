@@ -146,9 +146,6 @@
   "tabAppearanceHint": {
     "message": "Enquanto o tema está ativo, a aba usa o título WhatsApp e o ícone verde com telefone. O endereço continua chatgpt.com."
   },
-  "observedTime": {
-    "message": "Exibida nesta sessão às {time}; horário original indisponível."
-  },
   "nativeTime": {
     "message": "Horário original: {time}"
   },
@@ -169,5 +166,32 @@
   },
   "videoChat": {
     "message": "Abrir vídeo do ChatGPT"
+  },
+  "appMenu": {
+    "message": "Opções do aplicativo e da lista"
+  },
+  "searchInConversation": {
+    "message": "Pesquisar nesta conversa"
+  },
+  "searchConversationHint": {
+    "message": "Pesquisar nas mensagens já carregadas nesta conversa"
+  },
+  "previousMatch": {
+    "message": "Resultado anterior"
+  },
+  "nextMatch": {
+    "message": "Próximo resultado"
+  },
+  "closeSearch": {
+    "message": "Fechar pesquisa"
+  },
+  "searchResults": {
+    "message": "{current} de {total}"
+  },
+  "noMatches": {
+    "message": "Nenhum resultado"
+  },
+  "lastMessage": {
+    "message": "Ir para a última mensagem"
   }
 }
