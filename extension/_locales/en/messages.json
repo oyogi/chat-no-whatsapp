@@ -1,15 +1,15 @@
 {
   "extensionName": {
-    "message": "ChatVeil"
+    "message": "ChatNoWhatsapp"
   },
   "extensionDescription": {
     "message": "A WhatsApp Web-inspired appearance for ChatGPT. Local settings, no tracking or additional servers."
   },
   "actionTitle": {
-    "message": "ChatVeil settings"
+    "message": "ChatNoWhatsapp settings"
   },
   "toggleCommand": {
-    "message": "Toggle the ChatVeil theme"
+    "message": "Toggle the ChatNoWhatsapp theme"
   },
   "defaultTabTitle": {
     "message": "Conversations"
@@ -96,7 +96,7 @@
     "message": "Open ChatGPT"
   },
   "privacyNotice": {
-    "message": "Settings stay in this browser. ChatVeil does not collect or transmit your conversations."
+    "message": "Settings stay in this browser. ChatNoWhatsapp does not collect or transmit your conversations."
   },
   "affiliationNotice": {
     "message": "Independent project. Not affiliated with OpenAI, WhatsApp or Meta."
@@ -108,7 +108,7 @@
     "message": "Search this list"
   },
   "searchHint": {
-    "message": "Filters conversations already loaded in the sidebar."
+    "message": "Filters conversations, projects and tasks already loaded in the sidebar."
   },
   "noChats": {
     "message": "No conversations in this list match your search."
@@ -136,5 +136,32 @@
   },
   "composerPlaceholder": {
     "message": "Message"
+  },
+  "filterAll": {
+    "message": "All"
+  },
+  "filterChats": {
+    "message": "Chats"
+  },
+  "filterProjects": {
+    "message": "Projects"
+  },
+  "filterTasks": {
+    "message": "Tasks"
+  },
+  "projectLabel": {
+    "message": "Project"
+  },
+  "taskLabel": {
+    "message": "Task"
+  },
+  "conversationMenu": {
+    "message": "Conversation options"
+  },
+  "switchAppearance": {
+    "message": "Switch light / dark appearance"
+  },
+  "searchConversations": {
+    "message": "Search conversations"
   }
 }

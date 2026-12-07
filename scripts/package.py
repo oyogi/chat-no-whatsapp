@@ -48,8 +48,8 @@ def main():
         forbidden = {"node_modules", "dist", "upload", "snapshots-private", ".git", "test-results"}
         if any(forbidden.intersection(path.parts) for path in files):
             raise ValueError("Unexpected generated/private directory tracked in Git")
-        target = DIST / f"chatveil-source-{version}.zip"
-        archive(target, [(ROOT / path, f"chatveil-firefox/{path.as_posix()}") for path in files])
+        target = DIST / f"chat-no-whatsapp-source-{version}.zip"
+        archive(target, [(ROOT / path, f"chat-no-whatsapp/{path.as_posix()}") for path in files])
         outputs = [target]
     else:
         extension = ROOT / "extension"
@@ -62,7 +62,7 @@ def main():
                 raise ValueError(f"Unexpected extension file: {relative}")
             entries.append((path, relative.as_posix()))
         entries.extend((ROOT / name, name) for name in ("LICENSE", "PRIVACY.md"))
-        target = DIST / f"chatveil-{version}.zip"
+        target = DIST / f"chat-no-whatsapp-{version}.zip"
         archive(target, entries)
         xpi = target.with_suffix(".xpi")
         shutil.copyfile(target, xpi)

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="0 0 480 480" fill="none">
+  <title>Original conversation doodles</title>
+  <defs>
+    <g id="leaf"><path d="M-20 17C-25-9-4-27 24-20 24 10 5 28-20 17Z M-20 17 14-11 M-9 7-9-7 M2-3 13-3"/></g>
+    <g id="cup"><path d="M-18-12h31v25c0 12-31 12-31 0Z M13-8h6c13 0 13 18-6 18 M-23 25h44 M-10-22c-7-6 7-8 0-15 M1-22c-7-6 7-8 0-15"/></g>
+    <g id="plane"><path d="m-27 4 55-25-15 49-12-17-15 10 4-18Z M-10 3 28-21 1 11 M-14 21l4-18"/></g>
+    <g id="camera"><path d="M-26-12h12l5-8H9l5 8h12v36h-52Z"/><circle r="12" cy="5"/><circle r="7" cy="5"/><path d="M18-5h3"/></g>
+    <g id="book"><path d="M0-15c-10-8-20-7-28-5v40c10-3 18-3 28 4 10-7 18-7 28-4v-40c-8-2-18-3-28 5Z M0-15v39 M-21-10l13 4 M-21 0l13 4 M-21 10l13 4 M8-6l13-4 M8 4l13-4 M8 14l13-4"/></g>
+    <g id="star"><path d="m0-27 8 18 20 1-16 13 5 21L0 15l-17 11 5-21-16-13 20-1Z"/></g>
+    <g id="cloud"><path d="M-19 16c-19 0-19-25-3-27 2-22 34-23 39-4 22-3 25 31 5 31Z M-16 25l-5 8 M0 25l-5 8 M16 25l-5 8"/></g>
+    <g id="headphones"><path d="M-22 12V-5c0-31 44-31 44 0v17 M-22-3c5-21 39-21 44 0 M-22 5h7v23h-7c-9 0-9-23 0-23Z M22 5h-7v23h7c9 0 9-23 0-23Z"/></g>
+    <g id="music"><path d="M-6 20v-40l28-7v39 M-6-12l28-7"/><ellipse cx="-14" cy="21" rx="8" ry="6"/><ellipse cx="14" cy="13" rx="8" ry="6"/></g>
+    <g id="moon"><path d="M15-25c-42-8-47 50-10 51 16 1 24-8 27-19C5 16-10-10 15-25Z"/></g>
+    <g id="balloon"><path d="M0 19c-8-5-21-12-21-27 0-29 42-29 42 0C21 7 8 14 0 19Z M-4 19l-2 7H6l-2-7 M0 26c-11 12 13 8 1 24 M-12-15c-6 6-6 14-1 19"/></g>
+    <g id="sun"><circle r="16"/><path d="M0-25v-9 M0 25v9 M-25 0h-9 M25 0h9 M18-18l7-7 M-18 18l-7 7 M18 18l7 7 M-18-18l-7-7"/></g>
+    <g id="kite"><path d="m0-30 23 24-23 33-23-33Z M0-30v57 M-23-6h46 M0 27c-16 12 16 13 0 28 M-3 37l-9-4 3 10Z"/></g>
+    <g id="envelope"><rect x="-28" y="-18" width="56" height="38" rx="5"/><path d="m-26-15 26 22 26-22 M-26 17l17-16 M26 17 9 1"/></g>
+    <g id="flower"><circle r="7"/><path d="M0-7c-18-28 18-28 0 0 M7-2c25-22 36 12 0 0 M4 6c28 15-1 36 0 0 M-4 6c-2 34-29 13 0 0 M-7-2c-33 12-21-22 0 0"/></g>
+    <g id="rocket"><path d="M0-32c-18 13-20 33-11 48h22c9-15 7-35-11-48Z M-14 0l-13 17v12l16-13 M14 0l13 17v12L11 16 M-6 22v13 M1 24v18 M7 22v12"/><circle cy="-9" r="6"/></g>
+    <g id="heart"><path d="M0 23C-45-5-13-35 0-15 13-35 45-5 0 23Z"/></g>
+    <g id="spark"><path d="M0-11 3-3 11 0 3 3 0 11-3 3-11 0-3-3Z"/></g>
+    <g id="orbit"><ellipse rx="29" ry="11" transform="rotate(-25)"/><circle r="18"/><path d="M-16-8c12-7 25-4 31 8"/></g>
+  </defs>
+  <g stroke="#87928a" stroke-width="1.7" opacity=".12" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#leaf" transform="translate(41 44) rotate(-17)"/>
+    <use href="#cup" transform="translate(126 50) rotate(12) scale(.85)"/>
+    <use href="#plane" transform="translate(214 38) rotate(-7)"/>
+    <use href="#camera" transform="translate(302 48) rotate(16) scale(.9)"/>
+    <use href="#flower" transform="translate(399 45) rotate(17)"/>
+    <use href="#music" transform="translate(468 35) rotate(-14) scale(.75)"/>
+    <use href="#headphones" transform="translate(61 139) rotate(13)"/>
+    <use href="#star" transform="translate(162 126) rotate(14) scale(.8)"/>
+    <use href="#book" transform="translate(251 127) rotate(-14) scale(.85)"/>
+    <use href="#moon" transform="translate(343 134) rotate(14) scale(.85)"/>
+    <use href="#balloon" transform="translate(436 135) rotate(22) scale(.78)"/>
+    <use href="#orbit" transform="translate(30 228) rotate(16)"/>
+    <use href="#envelope" transform="translate(123 220) rotate(-18) scale(.88)"/>
+    <use href="#rocket" transform="translate(217 221) rotate(24) scale(.85)"/>
+    <use href="#leaf" transform="translate(311 225) rotate(45)"/>
+    <use href="#cup" transform="translate(407 229) rotate(-12) scale(.9)"/>
+    <use href="#kite" transform="translate(62 318) rotate(-18) scale(.85)"/>
+    <use href="#heart" transform="translate(158 316) rotate(13)"/>
+    <use href="#sun" transform="translate(248 318) scale(.8)"/>
+    <use href="#headphones" transform="translate(347 325) rotate(-21) scale(.85)"/>
+    <use href="#book" transform="translate(440 320) rotate(15) scale(.8)"/>
+    <use href="#camera" transform="translate(32 414) rotate(-8) scale(.85)"/>
+    <use href="#cloud" transform="translate(121 412) rotate(13) scale(.87)"/>
+    <use href="#flower" transform="translate(217 411) rotate(-13)"/>
+    <use href="#plane" transform="translate(306 413) rotate(22)"/>
+    <use href="#music" transform="translate(405 409) rotate(-17)"/>
+    <use href="#spark" transform="translate(83 84) scale(.7)"/>
+    <use href="#spark" transform="translate(174 66) scale(.5)"/>
+    <use href="#spark" transform="translate(348 83) scale(.7)"/>
+    <use href="#spark" transform="translate(391 173) scale(.55)"/>
+    <use href="#spark" transform="translate(204 172) scale(.6)"/>
+    <use href="#spark" transform="translate(82 255) scale(.55)"/>
+    <use href="#spark" transform="translate(357 274) scale(.7)"/>
+    <use href="#spark" transform="translate(464 370) scale(.65)"/>
+    <use href="#spark" transform="translate(179 365) scale(.65)"/>
+    <use href="#spark" transform="translate(357 454) scale(.65)"/>
+    <use href="#spark" transform="translate(72 462) scale(.55)"/>
+    <path d="M10 95c19-16 20 17 3 10s9-22 15-12 M113 166c4-15 21-8 12 3-8 10-10-5-4-4 M287 86c-6 15 17 10 11-1 M456 83l6 7 7-8 M18 174l5 6 6-5 M164 194l5 5 6-7 M273 264l6 7 7-8 M458 252c-12 3-10 16 1 13 M111 358l5 6 6-7 M300 359c20-14 20 16 6 9 M9 363c14 14-12 19-10 5 M261 465l5 5 6-7 M458 455c12-14 19 9 6 10 M178 452c-14 2-10 14-1 10"/>
+    <circle cx="96" cy="22" r="3"/><circle cx="278" cy="20" r="3"/><circle cx="371" cy="103" r="3"/><circle cx="106" cy="116" r="2.5"/><circle cx="290" cy="173" r="3"/><circle cx="14" cy="295" r="3"/><circle cx="190" cy="278" r="2.5"/><circle cx="396" cy="355" r="3"/><circle cx="272" cy="381" r="2.5"/><circle cx="14" cy="464" r="3"/><circle cx="162" cy="475" r="2.5"/>
+  </g>
+</svg>

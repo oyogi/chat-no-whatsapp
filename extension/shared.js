@@ -12,7 +12,7 @@
 
   const defaults = Object.freeze({
     enabled: true,
-    colorScheme: "system",
+    colorScheme: "dark",
     disguiseTab: false,
     tabTitle: localized("defaultTabTitle", "Conversas"),
     contactName: localized("defaultContactName", "Assistente"),

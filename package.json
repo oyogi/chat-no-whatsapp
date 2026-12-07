@@ -1,11 +1,13 @@
 {
-  "name": "chatveil-firefox",
-  "version": "0.1.0",
+  "name": "chat-no-whatsapp",
+  "version": "0.2.0",
   "private": true,
   "description": "An independent, local-only messenger-style theme for ChatGPT in Firefox.",
   "license": "MIT",
   "author": "Yogi",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "web-ext run --source-dir extension",
     "lint": "web-ext lint --source-dir extension --warnings-as-errors",

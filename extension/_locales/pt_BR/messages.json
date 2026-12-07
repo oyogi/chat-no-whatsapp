@@ -1,15 +1,15 @@
 {
   "extensionName": {
-    "message": "ChatVeil"
+    "message": "ChatNoWhatsapp"
   },
   "extensionDescription": {
     "message": "Uma aparência de mensageiro para o ChatGPT, inspirada no WhatsApp Web. Sem coleta de dados."
   },
   "actionTitle": {
-    "message": "Configurações do ChatVeil"
+    "message": "Configurações do ChatNoWhatsapp"
   },
   "toggleCommand": {
-    "message": "Ativar ou desativar o tema ChatVeil"
+    "message": "Ativar ou desativar o tema ChatNoWhatsapp"
   },
   "defaultTabTitle": {
     "message": "Conversas"
@@ -96,7 +96,7 @@
     "message": "Abrir ChatGPT"
   },
   "privacyNotice": {
-    "message": "As configurações ficam neste navegador. O ChatVeil não coleta nem transmite suas conversas."
+    "message": "As configurações ficam neste navegador. O ChatNoWhatsapp não coleta nem transmite suas conversas."
   },
   "affiliationNotice": {
     "message": "Projeto independente, sem vínculo com OpenAI, WhatsApp ou Meta."
@@ -105,13 +105,13 @@
     "message": "Conversas"
   },
   "searchChats": {
-    "message": "Buscar nesta lista"
+    "message": "Pesquisar nesta lista"
   },
   "searchHint": {
-    "message": "Filtra apenas as conversas já carregadas na barra lateral."
+    "message": "Filtra conversas, projetos e tarefas já carregados na barra lateral."
   },
   "noChats": {
-    "message": "Nenhuma conversa desta lista corresponde à busca."
+    "message": "Nenhum resultado nesta lista."
   },
   "conversationLabel": {
     "message": "Conversa"
@@ -135,6 +135,33 @@
     "message": "Restaurar interface original"
   },
   "composerPlaceholder": {
-    "message": "Mensagem"
+    "message": "Digite uma mensagem"
+  },
+  "filterAll": {
+    "message": "Tudo"
+  },
+  "filterChats": {
+    "message": "Conversas"
+  },
+  "filterProjects": {
+    "message": "Projetos"
+  },
+  "filterTasks": {
+    "message": "Tarefas"
+  },
+  "projectLabel": {
+    "message": "Projeto"
+  },
+  "taskLabel": {
+    "message": "Tarefa"
+  },
+  "conversationMenu": {
+    "message": "Opções da conversa"
+  },
+  "switchAppearance": {
+    "message": "Alternar aparência clara / escura"
+  },
+  "searchConversations": {
+    "message": "Pesquisar conversas"
   }
 }
