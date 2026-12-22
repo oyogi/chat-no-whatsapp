@@ -1,0 +1,33 @@
+name: Bug / Problema
+description: Something looks wrong or stopped working / Algo está estranho ou parou de funcionar
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not share real conversations, names or account details. Use invented text, also in screenshots.
+
+        Não compartilhe conversas, nomes ou dados de conta reais. Use textos inventados, também nas capturas de tela.
+  - type: textarea
+    attributes:
+      label: What happened, and what did you expect? / O que aconteceu, e o que você esperava?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce / Passos para reproduzir
+  - type: input
+    attributes:
+      label: Extension, Firefox and system versions / Versões da extensão, do Firefox e do sistema
+      placeholder: 1.0.1, Firefox 153, Fedora 45
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Does it also happen with the theme off (Alt + Shift + W)? / Também acontece com o visual desativado (Alt + Shift + W)?
+      options:
+        - No / Não
+        - Yes / Sim
+        - I have not tried / Não testei
+    validations:
+      required: true
