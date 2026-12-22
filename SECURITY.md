@@ -2,13 +2,13 @@
 
 ## Supported versions
 
-Security fixes target the current **0.7.x** development line. Version **1.0.0** is an unsigned development release; Mozilla signing and AMO publication remain separate steps. Users should also keep Firefox up to date.
+Fixes go into the latest version. Keep Firefox up to date too.
 
 ## Report a vulnerability
 
 Do not publish passwords, session cookies, access tokens, private conversations or a working exploit against another person's account in an issue or screenshot.
 
-If GitHub private vulnerability reporting is enabled for this repository, use its **Security → Report a vulnerability** action. Otherwise, contact the maintainer through an existing private communication channel. A public release must provide an accessible private reporting channel before users are directed to it; no public security email is configured in this source tree.
+Use **Report a vulnerability** in the [Security tab](https://github.com/oyogi/chat-no-whatsapp/security). If the button is missing, open an issue that only asks for a private contact.
 
 Include:
 
