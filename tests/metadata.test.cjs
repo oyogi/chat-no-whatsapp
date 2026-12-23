@@ -400,6 +400,14 @@ test('passive native metadata never invokes page getters, functions or state sto
   assert.equal(calls, 0);
 });
 
+test('a data-only wrapper still exposes the matching timestamp', () => {
+  const index = load().createTimestampIndex(documentWith([]));
+  const { node } = messageHost();
+  const message = { id: 'wrapped-message', role: 'assistant', create_time: SENT };
+  node.wrappedJSObject = messageHost({ message }).node;
+  assert.equal(iso(index.messageAt(node, { ids: [message.id], role: message.role })), SENT);
+});
+
 test('passive lookups bound recursion and ignore global or unrelated app records', () => {
   const index = load().createTimestampIndex(documentWith([]));
   const record = { id: 'bounded-message', role: 'assistant', create_time: SENT };

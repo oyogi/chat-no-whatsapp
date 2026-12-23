@@ -224,7 +224,7 @@
   // methods, Fiber state/hooks and global application stores are never read.
   const unwrapNative = typeof globalThis.XPCNativeWrapper === "function" ? ownData(globalThis.XPCNativeWrapper, "unwrap") : null;
   function pageHost(node) {
-    try { return typeof unwrapNative === "function" ? unwrapNative(node) : (node.wrappedJSObject || node); } catch { return null; }
+    try { return typeof unwrapNative === "function" ? unwrapNative(node) : (ownData(node, "wrappedJSObject") || node); } catch { return null; }
   }
 
   function messageAt(node, options) {
