@@ -2,6 +2,10 @@
 
 Notable changes are recorded here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Ignore getters on the fallback wrapper when looking up message times.
+
 ## 1.0.1 — 2026-12-07
 
 - Restore the WhatsApp sidebar text and keep the tab title as ChatGPT.
