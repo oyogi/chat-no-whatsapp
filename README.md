@@ -4,8 +4,9 @@
 
 **Um tema para o Firefox que dá ao ChatGPT a aparência do WhatsApp Web.**
 
-![Firefox 140+](https://img.shields.io/badge/Firefox-140%2B-ff7139?logo=firefoxbrowser&logoColor=white)
-[![Verificações](https://github.com/oyogi/chat-no-whatsapp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oyogi/chat-no-whatsapp/actions/workflows/ci.yml)
+<a href="https://github.com/oyogi/chat-no-whatsapp/actions/workflows/ci.yml"><img src="https://github.com/oyogi/chat-no-whatsapp/actions/workflows/ci.yml/badge.svg?branch=main" alt="Verificações" align="middle"></a>
+`Firefox 140+`
+[`MIT`](LICENSE)
 
 [Instalação](#instalação) · [Tema claro](docs/screenshots/demo-light.png) · [Tema escuro](docs/screenshots/demo-dark.png) · [Privacidade](PRIVACY.md#português) · [English](docs/README.en.md)
 
